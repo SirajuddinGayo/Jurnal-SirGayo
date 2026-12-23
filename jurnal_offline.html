@@ -26,8 +26,11 @@
     .sync { background: var(--a); color: #fff; flex: 1; }
     .sync:disabled { background: #9ca3af; }
     .csv { background: #374151; color: #fff; width: auto; padding: 12px 14px; font-size: 12px; }
+    .sum-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .sum-hdr select { width: auto; padding: 6px 10px; font-size: 12px; font-weight: 600; border-color: var(--p); color: var(--p); }
     .grd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .box { background: #f9fafb; padding: 8px 10px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .box.full { grid-column: span 2; background: #f0fdf4; border-color: #bbf7d0; display: flex; justify-content: space-between; align-items: center; }
     .box span { font-size: 11px; color: var(--m); display: block; }
     .in { color: #15803d; }
     .out { color: #b91c1c; }
@@ -92,14 +95,25 @@
     <div id="msg" style="font-size:11px;color:var(--m);margin-top:6px;text-align:center;"></div>
   </div>
   <div class="crd">
-    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Ringkasan Bulan Ini (Lokal)</div>
+    <div class="sum-hdr">
+      <div style="font-size:13px;font-weight:700;">Ringkasan Bulan Ini</div>
+      <select id="flt">
+        <option value="ALL">Semua Unit (5 Entitas)</option>
+        <option value="Pribadi">Pribadi</option>
+        <option value="SirGayo Coffee">SirGayo Coffee</option>
+        <option value="SirGayo Marinasi">SirGayo Marinasi</option>
+        <option value="Deplafon">Deplafon</option>
+        <option value="DBA">DBA</option>
+      </select>
+    </div>
     <div class="grd">
       <div class="box"><span>Total Pemasukan</span><strong class="in" id="sin">Rp 0</strong></div>
       <div class="box"><span>Total Pengeluaran</span><strong class="out" id="sout">Rp 0</strong></div>
+      <div class="box full"><span>Selisih Kas (Surplus/Defisit)</span><strong id="snet">Rp 0</strong></div>
     </div>
   </div>
   <div class="crd">
-    <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Riwayat Transaksi di HP</div>
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Riwayat Transaksi (<span id="lblUnit">Semua Unit</span>)</div>
     <div id="lst"></div>
   </div>
   <script>
@@ -131,10 +145,13 @@
     function load() { try { return JSON.parse(localStorage.getItem(DB)) || []; } catch (e) { return []; } }
     function save(a) { localStorage.setItem(DB, JSON.stringify(a)); draw(); }
     function draw() {
-      var a = load(), ym = tglNow().slice(0, 7), ti = 0, to = 0, box = el("lst");
-      el("cnt").textContent = a.filter(function(i) { return !i.synced; }).length;
-      box.innerHTML = a.length ? "" : '<div style="text-align:center;color:#6b7280;font-size:12px;padding:12px;">Belum ada transaksi.</div>';
-      a.forEach(function(it) {
+      var all = load(), ym = tglNow().slice(0, 7), ti = 0, to = 0, box = el("lst");
+      var unit = el("flt").value;
+      el("lblUnit").textContent = unit === "ALL" ? "Semua Unit" : unit;
+      el("cnt").textContent = all.filter(function(i) { return !i.synced; }).length;
+      var filtered = unit === "ALL" ? all : all.filter(function(i) { return i.entitas === unit; });
+      box.innerHTML = filtered.length ? "" : '<div style="text-align:center;color:#6b7280;font-size:12px;padding:12px;">Belum ada transaksi pada filter ini.</div>';
+      filtered.forEach(function(it) {
         if (it.tanggal && it.tanggal.indexOf(ym) === 0) {
           if (it.jenis === "Pemasukan") ti += Number(it.nominal) || 0;
           else to += Number(it.nominal) || 0;
@@ -145,9 +162,13 @@
         d.querySelector(".del").onclick = function() { if (confirm("Hapus?")) save(load().filter(function(x) { return x.id !== it.id; })); };
         box.appendChild(d);
       });
+      var net = ti - to;
       el("sin").textContent = "Rp " + ti.toLocaleString("id-ID");
       el("sout").textContent = "Rp " + to.toLocaleString("id-ID");
+      el("snet").textContent = (net >= 0 ? "+" : "-") + "Rp " + Math.abs(net).toLocaleString("id-ID");
+      el("snet").style.color = net >= 0 ? "#15803d" : "#b91c1c";
     }
+    el("flt").onchange = draw;
     el("txt").oninput = function(e) { parse(e.target.value); };
     el("mic").onclick = function() {
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
