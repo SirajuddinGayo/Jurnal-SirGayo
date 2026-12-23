@@ -536,12 +536,57 @@ function exportCSV() {
 
 function openSettings() { document.getElementById('inpScriptUrl').value = localStorage.getItem(URL_KEY) || ''; document.getElementById('settingsModal').style.display = 'flex'; }
 function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
-function saveSettings() { localStorage.setItem(URL_KEY, document.getElementById('inpScriptUrl').value.trim()); closeSettings(); alert('URL tersimpan!'); }
-
+function saveSettings() { localStorage.setItem(URL_KEY, document.getElementById('inpScriptUrl').value.trim()); closeSettings(); location.reload(); }
+  
 function updateNetStatus() { document.getElementById('statusNet').textContent = navigator.onLine ? '🟢 Online • KasTerpadu_DB' : '🟠 Offline • Tersimpan di HP'; }
 window.addEventListener('online', () => { updateNetStatus(); syncToCloud(true); });
 window.addEventListener('offline', updateNetStatus);
 updateNetStatus(); autoDetectCategory(''); renderUI();
+  (function pulihkanDanTarikCloud() {
+  if (transactions.length === 0) {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k !== URL_KEY && k !== STORAGE_KEY) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k));
+          if (Array.isArray(parsed) && parsed.length > 0 && (parsed[0].nominal || parsed[0].Nominal)) {
+            transactions = parsed;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            renderUI();
+            break;
+          }
+        } catch (e) {}
+      }
+    }
+  }
+
+  const scriptUrl = localStorage.getItem(URL_KEY);
+  if (scriptUrl && navigator.onLine) {
+    fetch(scriptUrl)
+      .then(res => res.json())
+      .then(res => {
+        const rows = Array.isArray(res) ? res : (res.data || []);
+        if (rows.length > 0) {
+          const unsynced = transactions.filter(t => !t.synced);
+          const cloudData = rows.slice(-100).reverse().map((r, idx) => ({
+            id: r.id || r.ID || ('CLOUD-' + idx),
+            tanggal: (r.tanggal || r.Tanggal || '').toString().split('T')[0],
+            unit: r.unit || r['Unit Usaha'] || r.Entitas || 'Pribadi',
+            jenis: r.jenis || r.Jenis || 'Keluar',
+            kategori: r.kategori || r.Kategori || 'Lain-lain',
+            keterangan: r.keterangan || r.Keterangan || '-',
+            nominal: Number(r.nominal || r.Nominal || 0),
+            synced: true
+          }));
+          transactions = [...unsynced, ...cloudData];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+          renderUI();
+        }
+      })
+      .catch(() => {});
+  }
+})();
+
 </script>
 </body>
 </html>
