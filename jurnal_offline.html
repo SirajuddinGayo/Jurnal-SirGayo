@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e3a2f" />
+  <link rel="manifest" href="./manifest.json" />
+  
   <title>Jurnal Harian SirGayo</title>
   <style>
     :root {
@@ -568,7 +570,8 @@ updateNetStatus(); autoDetectCategory(''); renderUI();
         const rows = Array.isArray(res) ? res : (res.data || []);
         if (rows.length > 0) {
           const unsynced = transactions.filter(t => !t.synced);
-          const cloudData = rows.slice(-100).reverse().map((r, idx) => ({
+                    const cloudData = rows.reverse().map((r, idx) => ({
+                      
             id: r.id || r.ID || ('CLOUD-' + idx),
             tanggal: (r.tanggal || r.Tanggal || '').toString().split('T')[0],
             unit: r.unit || r['Unit Usaha'] || r.Entitas || 'Pribadi',
@@ -586,7 +589,12 @@ updateNetStatus(); autoDetectCategory(''); renderUI();
       .catch(() => {});
   }
 })();
-
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+  
 </script>
 </body>
 </html>
