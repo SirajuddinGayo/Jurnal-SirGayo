@@ -5,50 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Jurnal Harian SirGayo</title>
   <style>
-    :root { --primary: #1b5e20; --primary-light: #2e7d32; --accent: #ef6c00; --bg: #f4f6f8; --card: #ffffff; --text: #1f2937; --muted: #6b7280; --border: #d1d5db; }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); padding-bottom: 40px; }
-    .header { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; padding: 14px 16px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
-    .header h1 { margin: 0; font-size: 17px; }
-    .header small { font-size: 11px; opacity: 0.9; }
-    .badge { font-size: 11px; padding: 4px 8px; border-radius: 20px; font-weight: 600; background: rgba(255,255,255,0.2); }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    :root { --p: #1b5e20; --a: #ef6c00; --bg: #f4f6f8; --c: #fff; --t: #1f2937; --m: #6b7280; --b: #d1d5db; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 12px; background: var(--bg); color: var(--t); padding-bottom: 40px; }
+    .hdr { background: var(--p); color: #fff; padding: 14px 16px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .hdr h1 { margin: 0; font-size: 17px; }
+    .hdr small { font-size: 11px; opacity: .9; }
+    .bdg { font-size: 11px; padding: 4px 8px; border-radius: 20px; font-weight: 600; background: rgba(255,255,255,.2); }
+    .crd { background: var(--c); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
     .row { margin-bottom: 10px; }
-    .row label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; }
-    .smart-box { display: flex; gap: 8px; }
-    .btn-mic { background: #e8f5e9; color: var(--primary); border: 1px solid #a5d6a7; border-radius: 8px; padding: 0 14px; font-size: 18px; cursor: pointer; }
-    .btn-mic.listening { background: #ffebee; color: #c62828; }
-    .preview { font-size: 12px; color: var(--primary); font-weight: 700; margin-top: 4px; }
-    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .btn-save { background: var(--primary); color: white; }
-    .sync-bar { display: flex; gap: 8px; }
-    .btn-sync { background: var(--accent); color: white; flex: 1; }
-    .btn-sync:disabled { background: #9ca3af; }
-    .btn-csv { background: #374151; color: white; width: auto; padding: 12px 14px; font-size: 12px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row label { display: block; font-size: 12px; font-weight: 600; color: var(--m); margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--b); border-radius: 8px; font-size: 14px; background: #fff; }
+    .sbox { display: flex; gap: 8px; }
+    .mic { background: #e8f5e9; color: var(--p); border: 1px solid #a5d6a7; border-radius: 8px; padding: 0 14px; font-size: 18px; }
+    .mic.on { background: #ffebee; color: #c62828; }
+    .prv { font-size: 12px; color: var(--p); font-weight: 700; margin-top: 4px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; }
+    .save { background: var(--p); color: #fff; }
+    .bar { display: flex; gap: 8px; }
+    .sync { background: var(--a); color: #fff; flex: 1; }
+    .sync:disabled { background: #9ca3af; }
+    .csv { background: #374151; color: #fff; width: auto; padding: 12px 14px; font-size: 12px; }
+    .grd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .box { background: #f9fafb; padding: 8px 10px; border-radius: 8px; border: 1px solid #e5e7eb; }
-    .box span { font-size: 11px; color: var(--muted); display: block; }
+    .box span { font-size: 11px; color: var(--m); display: block; }
     .in { color: #15803d; }
     .out { color: #b91c1c; }
-    .item { border-bottom: 1px solid #f3f4f6; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; }
-    .meta { font-size: 11px; color: var(--muted); }
-    .desc { font-size: 13px; font-weight: 600; margin: 2px 0; }
+    .itm { border-bottom: 1px solid #f3f4f6; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+    .mta { font-size: 11px; color: var(--m); }
+    .dsc { font-size: 13px; font-weight: 600; margin: 2px 0; }
     .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-    .wait { background: #fef3c7; color: #92400e; }
+    .wt { background: #fef3c7; color: #92400e; }
     .ok { background: #dcfce7; color: #166534; }
     .del { background: none; border: none; color: #ef4444; font-size: 16px; padding: 4px 8px; }
   </style>
 </head>
 <body>
-  <div class="header">
+  <div class="hdr">
     <div><h1>Jurnal Harian SirGayo</h1><small>Offline-First • KasTerpadu_DB</small></div>
-    <div id="netStatus" class="badge">Mengecek...</div>
+    <div id="net" class="bdg">Mengecek...</div>
   </div>
-  <div class="card">
-    <div class="row"><label>1. Tanggal</label><input type="date" id="tanggal"></div>
+  <div class="crd">
+    <div class="row"><label>1. Tanggal</label><input type="date" id="tgl"></div>
     <div class="row"><label>2. Unit Usaha (Entitas)</label>
-      <select id="entitas">
+      <select id="ent">
         <option value="Pribadi">Pribadi</option>
         <option value="SirGayo Coffee">SirGayo Coffee</option>
         <option value="SirGayo Marinasi">SirGayo Marinasi</option>
@@ -57,10 +57,10 @@
       </select>
     </div>
     <div class="row"><label>3. Jenis Transaksi</label>
-      <select id="jenis"><option value="Pengeluaran">Pengeluaran</option><option value="Pemasukan">Pemasukan</option></select>
+      <select id="jns"><option value="Pengeluaran">Pengeluaran</option><option value="Pemasukan">Pemasukan</option></select>
     </div>
     <div class="row"><label>4. Kategori</label>
-      <select id="kategori">
+      <select id="kat">
         <option value="Operasional">Operasional</option>
         <option value="Bahan Baku">Bahan Baku</option>
         <option value="Penjualan">Penjualan</option>
@@ -73,124 +73,92 @@
       </select>
     </div>
     <div class="row"><label>5. Ketik Pintar (Contoh: Beli kopi 150rb)</label>
-      <input type="text" id="smartText" placeholder="Ketik keterangan + nominal (mis: gula 25rb)...">
+      <input type="text" id="txt" placeholder="Ketik keterangan + nominal (mis: gula 25rb)...">
     </div>
     <div class="row"><label>6. Suara Pintar (Klik mikrofon lalu ucapkan)</label>
-      <div class="smart-box">
-        <button type="button" id="btnMic" class="btn-mic">🎤</button>
-        <input type="text" id="voicePreview" readonly placeholder="Hasil suara muncul di sini...">
+      <div class="sbox">
+        <button type="button" id="mic" class="mic">🎤</button>
+        <input type="text" id="vpr" readonly placeholder="Hasil suara muncul di sini...">
       </div>
-      <div id="hasilParse" class="preview">Nominal terdeteksi: Rp 0</div>
+      <div id="prv" class="prv">Nominal terdeteksi: Rp 0</div>
     </div>
-    <button type="button" id="btnSave" class="btn btn-save">💾 Simpan Lokal (Offline)</button>
+    <button type="button" id="sav" class="btn save">💾 Simpan Lokal (Offline)</button>
   </div>
-  <div class="card">
-    <div class="sync-bar">
-      <button type="button" id="btnSync" class="btn btn-sync">☁️ Sync Cloud (<span id="pendingCount">0</span>)</button>
-      <button type="button" id="btnCsv" class="btn btn-csv">📥 CSV</button>
+  <div class="crd">
+    <div class="bar">
+      <button type="button" id="snc" class="btn sync">☁️ Sync Cloud (<span id="cnt">0</span>)</button>
+      <button type="button" id="csv" class="btn csv">📥 CSV</button>
     </div>
-    <div id="syncMsg" style="font-size:11px; color:var(--muted); margin-top:6px; text-align:center;"></div>
+    <div id="msg" style="font-size:11px;color:var(--m);margin-top:6px;text-align:center;"></div>
   </div>
-  <div class="card">
-    <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Ringkasan Bulan Ini (Lokal)</div>
-    <div class="grid">
-      <div class="box"><span>Total Pemasukan</span><strong class="in" id="sumIn">Rp 0</strong></div>
-      <div class="box"><span>Total Pengeluaran</span><strong class="out" id="sumOut">Rp 0</strong></div>
+  <div class="crd">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Ringkasan Bulan Ini (Lokal)</div>
+    <div class="grd">
+      <div class="box"><span>Total Pemasukan</span><strong class="in" id="sin">Rp 0</strong></div>
+      <div class="box"><span>Total Pengeluaran</span><strong class="out" id="sout">Rp 0</strong></div>
     </div>
   </div>
-  <div class="card">
-    <div style="font-size:13px; font-weight:700; margin-bottom:6px;">Riwayat Transaksi di HP</div>
-    <div id="txList"></div>
+  <div class="crd">
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Riwayat Transaksi di HP</div>
+    <div id="lst"></div>
   </div>
   <script>
-    const DEPLOY_ID = "AKfycbzLpPWpWXaxDJJc1tJlFYsT9Wr0BwwuxSLwmLx68g9JVG2p7BVwr7u3019Fpx_QQ1fH";
-    const GAS_URL = `https://google.com{DEPLOY_ID}/exec`;
-    const KEY = "sirgayo_jurnal_offline_v1";
-    let nom = 0;
-    let ket = "";
-
-    function initDate() {
-      const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      document.getElementById("tanggal").value = `${y}-${m}-${day}`;
+    var DID = "AKfycbzLpPWpWXaxDJJc1tJlFYsT9Wr0BwwuxSLwmLx68g9JVG2p7BVwr7u3019Fpx_QQ1fH";
+    var URL_GAS = ["https://", "https://google.com", "/macros/s/", DID, "/exec"].join("");
+    var DB = "sirgayo_jurnal_offline_v1";
+    var nom = 0, ket = "";
+    function el(id) { return document.getElementById(id); }
+    function tglNow() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
-
-    function checkNet() {
-      document.getElementById("netStatus").textContent = navigator.onLine ? "🟢 Online" : "🟠 Offline";
-    }
-
-    function parseTxt(str) {
-      const s = (str || "").trim();
-      if (!s) {
-        nom = 0; ket = "";
-        document.getElementById("hasilParse").textContent = "Nominal terdeteksi: Rp 0";
-        return;
-      }
-      const parts = s.split(/\s+/);
-      const last = parts[parts.length - 1].toLowerCase();
-      const m = last.match(/^(\d+(?:[.,]\d+)?)(jt|juta|rb|ribu|k)?$/);
+    function cekNet() { el("net").textContent = navigator.onLine ? "🟢 Online" : "🟠 Offline"; }
+    function parse(s) {
+      s = (s || "").trim();
+      if (!s) { nom = 0; ket = ""; el("prv").textContent = "Nominal terdeteksi: Rp 0"; return; }
+      var w = s.split(/\s+/), lw = w[w.length - 1].toLowerCase();
+      var m = lw.match(/^(\d+(?:[.,]\d+)?)(jt|juta|rb|ribu|k)?$/);
       if (m) {
-        let n = m[1];
-        n = /^\d{1,3}(\.\d{3})+$/.test(n) ? n.replace(/\./g, "") : n.replace(",", ".");
-        let v = parseFloat(n) || 0;
-        const u = m[2] || "";
+        var n = /^\d{1,3}(\.\d{3})+$/.test(m[1]) ? m[1].replace(/\./g, "") : m[1].replace(",", ".");
+        var v = parseFloat(n) || 0, u = m[2] || "";
         if (u === "rb" || u === "ribu" || u === "k") v *= 1000;
         if (u === "jt" || u === "juta") v *= 1000000;
-        nom = Math.round(v);
-        parts.pop();
-        ket = parts.join(" ") || s;
-      } else {
-        nom = 0;
-        ket = s;
-      }
-      document.getElementById("hasilParse").textContent = `Ket: ${ket} | Rp ${nom.toLocaleString("id-ID")}`;
+        nom = Math.round(v); w.pop(); ket = w.join(" ") || s;
+      } else { nom = 0; ket = s; }
+      el("prv").textContent = "Ket: " + ket + " | Rp " + nom.toLocaleString("id-ID");
     }
-
-    function load() {
-      try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
-    }
-
-    function save(arr) {
-      localStorage.setItem(KEY, JSON.stringify(arr));
-      draw();
-    }
-
-    function uid() {
-      const d = new Date();
-      const p = x => String(x).padStart(2, "0");
-      return `OFF-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${Math.floor(100 + Math.random()*900)}`;
-    }
-
+    function load() { try { return JSON.parse(localStorage.getItem(DB)) || []; } catch (e) { return []; } }
+    function save(a) { localStorage.setItem(DB, JSON.stringify(a)); draw(); }
     function draw() {
-      const list = load();
-      document.getElementById("pendingCount").textContent = list.filter(i => !i.synced).length;
-      const ym = new Date().toISOString().slice(0, 7);
-      let tin = 0, tout = 0;
-      const box = document.getElementById("txList");
-      box.innerHTML = "";
-      if (!list.length) {
-        box.innerHTML = `<div style="text-align:center;color:#6b7280;font-size:12px;padding:12px;">Belum ada transaksi tersimpan.</div>`;
-      }
-      list.forEach(it => {
-        if (it.tanggal && it.tanggal.startsWith(ym)) {
-          if (it.jenis === "Pemasukan") tin += Number(it.nominal) || 0;
-          else tout += Number(it.nominal) || 0;
+      var a = load(), ym = tglNow().slice(0, 7), ti = 0, to = 0, box = el("lst");
+      el("cnt").textContent = a.filter(function(i) { return !i.synced; }).length;
+      box.innerHTML = a.length ? "" : '<div style="text-align:center;color:#6b7280;font-size:12px;padding:12px;">Belum ada transaksi.</div>';
+      a.forEach(function(it) {
+        if (it.tanggal && it.tanggal.indexOf(ym) === 0) {
+          if (it.jenis === "Pemasukan") ti += Number(it.nominal) || 0;
+          else to += Number(it.nominal) || 0;
         }
-        const row = document.createElement("div");
-        row.className = "item";
-        row.innerHTML = `
-          <div>
-            <div class="meta">${it.tanggal} • <b>${it.entitas}</b> • ${it.kategori}</div>
-            <div class="desc">${it.keterangan}</div>
-            <span class="tag ${it.synced ? "ok" : "wait"}">${it.synced ? "✓ Tersinkron" : "⏳ Belum Sync"}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <strong class="${it.jenis === "Pemasukan" ? "in" : "out"}" style="font-size:13px;">
-              ${it.jenis === "Pemasukan" ? "+" : "-"}Rp ${Number(it.nominal).toLocaleString("id-ID")}
-            </strong>
-            <button class="del" data-id="${it.id}">✕</button>
-          </div>
-        `;
-        row.querySelector(".del").onclick = () => {
+        var d = document.createElement("div");
+        d.className = "itm";
+        d.innerHTML = '<div><div class="mta">' + it.tanggal + ' • <b>' + it.entitas + '</b> • ' + it.kategori + '</div><div class="dsc">' + it.keterangan + '</div><span class="tag ' + (it.synced ? 'ok' : 'wt') + '">' + (it.synced ? '✓ Tersinkron' : '⏳ Belum Sync') + '</span></div><div style="display:flex;align-items:center;gap:4px;"><strong class="' + (it.jenis === 'Pemasukan' ? 'in' : 'out') + '" style="font-size:13px;">' + (it.jenis === 'Pemasukan' ? '+' : '-') + 'Rp ' + Number(it.nominal).toLocaleString('id-ID') + '</strong><button class="del">✕</button></div>';
+        d.querySelector(".del").onclick = function() { if (confirm("Hapus?")) save(load().filter(function(x) { return x.id !== it.id; })); };
+        box.appendChild(d);
+      });
+      el("sin").textContent = "Rp " + ti.toLocaleString("id-ID");
+      el("sout").textContent = "Rp " + to.toLocaleString("id-ID");
+    }
+    el("txt").oninput = function(e) { parse(e.target.value); };
+    el("mic").onclick = function() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert("Gunakan Chrome untuk suara."); return; }
+      var r = new SR(); r.lang = "id-ID"; el("mic").classList.add("on"); el("vpr").value = "Mendengarkan...";
+      r.onresult = function(ev) { var t = ev.results[0][0].transcript; el("vpr").value = t; el("txt").value = t; parse(t); };
+      r.onerror = function() { el("vpr").value = "Gagal suara."; };
+      r.onend = function() { el("mic").classList.remove("on"); };
+      r.start();
+    };
+    el("sav").onclick = function() {
+      var t = el("tgl").value, r = el("txt").value.trim();
+      if (!t || !r) { alert("Isi tanggal & keterangan."); return; }
+      var a = load();
+      a.unshift({ id: "OFF-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900), tanggal: t, entitas: el("ent").value, jenis: el("jns").value, kategori: el("kat").value, keterangan: ket || r, nominal: nom, synced: false });
