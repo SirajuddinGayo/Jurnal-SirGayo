@@ -104,7 +104,8 @@
   </div>
   <script>
     var DID = "AKfycbzLpPWpWXaxDJJc1tJlFYsT9Wr0BwwuxSLwmLx68g9JVG2p7BVwr7u3019Fpx_QQ1fH";
-    var URL_GAS = ["https://", "https://google.com", "/macros/s/", DID, "/exec"].join("");
+    var DOMAIN = ["script", "google", "com"].join(".");
+    var URL_GAS = "https://" + DOMAIN + "/macros/s/" + DID + "/exec";
     var DB = "sirgayo_jurnal_offline_v1";
     var nom = 0, ket = "";
     function el(id) { return document.getElementById(id); }
@@ -162,3 +163,37 @@
       if (!t || !r) { alert("Isi tanggal & keterangan."); return; }
       var a = load();
       a.unshift({ id: "OFF-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900), tanggal: t, entitas: el("ent").value, jenis: el("jns").value, kategori: el("kat").value, keterangan: ket || r, nominal: nom, synced: false });
+      save(a); el("txt").value = ""; el("vpr").value = ""; nom = 0; ket = "";
+      el("prv").textContent = "Nominal terdeteksi: Rp 0"; el("msg").textContent = "✅ Tersimpan di HP.";
+    };
+    el("snc").onclick = function() {
+      if (!navigator.onLine) { alert("HP offline."); return; }
+      var a = load(), p = a.filter(function(i) { return !i.synced; });
+      if (!p.length) { el("msg").textContent = "Semua sudah tersinkron."; return; }
+      el("snc").disabled = true; el("msg").textContent = "⏳ Mengirim ke KasTerpadu_DB...";
+      fetch(URL_GAS, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ transactions: p }) })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res.status === "success") {
+          var ok = new Set(res.synced_ids || []);
+          save(a.map(function(x) { if (ok.has(x.id)) x.synced = true; return x; }));
+          el("msg").textContent = "✅ " + res.message;
+        } else { el("msg").textContent = "❌ " + res.message; }
+      })
+      .catch(function() { el("msg").textContent = "❌ Gagal koneksi."; })
+      .finally(function() { el("snc").disabled = false; });
+    };
+    el("csv").onclick = function() {
+      var a = load(); if (!a.length) return;
+      var c = "ID,Tanggal,Entitas,Jenis,Kategori,Keterangan,Nominal,Status\n";
+      a.forEach(function(r) { c += r.id + "," + r.tanggal + "," + r.entitas + "," + r.jenis + "," + r.kategori + ',"' + String(r.keterangan).replace(/"/g, '""') + '",' + r.nominal + "," + (r.synced ? "Sudah" : "Belum") + "\n"; });
+      var l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([c], { type: "text/csv" })); l.download = "Jurnal_SirGayo.csv"; l.click();
+    };
+    window.addEventListener("online", cekNet);
+    window.addEventListener("offline", cekNet);
+    el("tgl").value = tglNow();
+    cekNet();
+    draw();
+  </script>
+</body>
+</html>
