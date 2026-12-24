@@ -300,8 +300,8 @@ function markManualCategory() {
 function handleSmartInput(rawText) {
   const text = rawText.trim();
   if (!text) return;
-  const lower = text.toLowerCase();
-
+    
+      
   if (/(omzet|omset|jual|penjualan|terima|masuk|pelunasan|setor modal|pinjaman masuk|pendapatan|gaji masuk)/.test(lower)) {
     if (currentJenis !== 'Masuk') setJenis('Masuk');
   } else if (/(beli|bayar|keluar|ongkir|gaji|sewa|listrik|bensin|bbm|makan|jajan|servis|perbaikan|cicilan|kasbon|prive)/.test(lower)) {
@@ -322,7 +322,7 @@ function handleSmartInput(rawText) {
     if (unit === 'jt' || unit === 'juta') val *= 1000000;
     else if (unit === 'rb' || unit === 'ribu' || unit === 'k') val *= 1000;
     nominal = Math.round(val);
-    cleanKet = text.replace(lastMatch[0], '').replace(/\s+/g, ' ').trim();
+    cleanKet = text.replace(lastMatch[0], '').replace(\s+/g, ' ').trim();
   }
 
   if (nominal > 0) document.getElementById('inpNominal').value = nominal;
