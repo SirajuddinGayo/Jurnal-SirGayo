@@ -1,0 +1,25 @@
+{
+  "name": "Jurnal Harian SirGayo",
+  "short_name": "Jurnal SirGayo",
+  "description": "Aplikasi Input Jurnal Keuangan Harian Offline-First & Sinkronisasi Cloud SirGayo Digital",
+  "start_url": "./jurnal_offline.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%230f766e'/><stop offset='100%25' stop-color='%230284c7'/></linearGradient></defs><rect width='512' height='512' rx='108' fill='url(%23g)'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='210' fill='white'>SG</text><circle cx='395' cy='125' r='36' fill='%2322c55e'/></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%230f766e'/><stop offset='100%25' stop-color='%230284c7'/></linearGradient></defs><rect width='512' height='512' rx='108' fill='url(%23g)'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='210' fill='white'>SG</text><circle cx='395' cy='125' r='36' fill='%2322c55e'/></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
