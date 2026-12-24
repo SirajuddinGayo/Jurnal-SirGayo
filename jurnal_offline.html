@@ -408,6 +408,34 @@ document.getElementById('inpUnit').addEventListener('change', () => {
 });
 
 function simpanTransaksi() {
+let editingTx = null;
+
+function isEditable7Days(tglStr) {
+  if (!tglStr) return false;
+  const diffDays = (new Date() - new Date(tglStr)) / (1000 * 60 * 60 * 24);
+  return diffDays <= 7;
+}
+
+function editTransaksi(id) {
+  const tx = transactions.find(t => String(t.id) === String(id));
+  if (!tx) return;
+  editingTx = { ...tx };
+
+  document.getElementById('inpTanggal').value = tx.tanggal;
+  setJenis(tx.jenis);
+  document.getElementById('inpUnit').value = tx.unit;
+  document.getElementById('inpNominal').value = tx.nominal;
+  document.getElementById('inpKet').value = tx.keterangan;
+  document.getElementById('inpKategori').value = tx.kategori;
+  markManualCategory();
+
+  const btnSub = document.querySelector('.btn-submit');
+  btnSub.textContent = '✏️ Simpan Perubahan (Koreksi)';
+  btnSub.style.background = '#d97706';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function simpanTransaksi() {
   const tanggal = document.getElementById('inpTanggal').value;
   const unit = document.getElementById('inpUnit').value;
   const nominal = parseFloat(document.getElementById('inpNominal').value || 0);
@@ -416,8 +444,20 @@ function simpanTransaksi() {
 
   if (!tanggal || nominal <= 0 || !keterangan) return alert('Lengkapi Tanggal, Nominal, dan Keterangan.');
 
-  transactions.unshift({ id: 'TX-' + Date.now(), tanggal, unit, jenis: currentJenis, kategori, keterangan, nominal, synced: false });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+  if (editingTx) {
+    const updated = { id: editingTx.id, tanggal, unit, jenis: currentJenis, kategori, keterangan, nominal, synced: false };
+    transactions = transactions.map(t => String(t.id) === String(editingTx.id) ? updated : t);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    kirimKoreksiCloud('update', editingTx, updated);
+    editingTx = null;
+    const btnSub = document.querySelector('.btn-submit');
+    btnSub.textContent = '💾 Simpan Transaksi';
+    btnSub.style.background = 'var(--primary)';
+  } else {
+    transactions.unshift({ id: 'TX-' + Date.now(), tanggal, unit, jenis: currentJenis, kategori, keterangan, nominal, synced: false });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    syncToCloud(true);
+  }
 
   document.getElementById('inpSmart').value = '';
   document.getElementById('inpNominal').value = '';
@@ -425,14 +465,32 @@ function simpanTransaksi() {
   isManualCategory = false;
   autoDetectCategory('');
   renderUI();
-  syncToCloud(true);
 }
 
 function hapusTransaksi(id) {
-  if (!confirm('Hapus transaksi ini?')) return;
-  transactions = transactions.filter(t => t.id !== id);
+  const target = transactions.find(t => String(t.id) === String(id));
+  if (!target || !confirm('Hapus transaksi ini dari HP & Database?')) return;
+  transactions = transactions.filter(t => String(t.id) !== String(id));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
   renderUI();
+  kirimKoreksiCloud('delete', target, null);
+}
+
+async function kirimKoreksiCloud(actionType, oldData, newData) {
+  const scriptUrl = localStorage.getItem(URL_KEY);
+  if (!scriptUrl || !navigator.onLine) return;
+  try {
+    await fetch(scriptUrl, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: actionType, oldData, newData })
+    });
+    if (newData) {
+      transactions = transactions.map(t => String(t.id) === String(newData.id) ? { ...t, synced: true } : t);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      renderUI();
+    }
+  } catch (e) {}
 }
 
 function setFilter(unit, el) {
@@ -479,10 +537,16 @@ function renderUI() {
         </div>
         <div class="tx-right">
           <div class="tx-amount ${t.jenis === 'Masuk' ? 'text-masuk' : 'text-keluar'}">${t.jenis === 'Masuk' ? '+' : '-'}${formatRp(t.nominal)}</div>
-          <button class="btn-del" onclick="hapusTransaksi('${t.id}')">Hapus</button>
+          ${isEditable7Days(t.tanggal) ? `
+          <div style="margin-top:4px;">
+            <button class="btn-del" style="color:#0369a1;font-weight:600;margin-right:6px;" onclick="editTransaksi('${t.id}')">✏️ Edit</button>
+            <button class="btn-del" style="color:#dc2626;" onclick="hapusTransaksi('${t.id}')">Hapus</button>
+          </div>` : `<div style="font-size:0.65rem;color:#9ca3af;margin-top:4px;">🔒 Terkunci (>7hr)</div>`}
         </div>
       </div>`).join('');
 }
+
+
 
 function startVoice() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
