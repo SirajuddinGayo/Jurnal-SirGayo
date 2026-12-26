@@ -1,73 +1,113 @@
-(function() {
-  function bacaAngkaSuara(teks) {
+/* patch.js - Penyempurnaan Auto-Nominal & Koreksi Riwayat (Tanpa Ubah index.html) */
+(function () {
+  function ekstrakNominalPintar(teks) {
     if (!teks) return 0;
-    let s = String(teks).toLowerCase()
-      .replace(/(?:paket|porsi|gelas|cup|pcs|bungkus|kg|gram|gr|m2|meter)\s*\d+/gi, "")
-      .replace(/\b\d+\s*(?:paket|porsi|gelas|cup|pcs|bungkus|kg|gram|gr|m2|meter)\b/gi, "");
-    let jt = s.match(/(\d+(?:[.,]\d+)?)\s*(?:juta|jt)\b/i);
-    if (jt) return Math.round(parseFloat(jt[1].replace(",", ".")) * 1000000);
-    let rb = s.match(/(\d+(?:[.,]\d+)?)\s*(?:ribu|rb|k)\b/i);
-    if (rb) return Math.round(parseFloat(rb[1].replace(",", ".")) * 1000);
-    let titik = s.match(/\b(\d{1,3}(?:\.\d{3})+)\b/);
-    if (titik) return parseInt(titik[1].replace(/\./g, ""), 10);
-    let polos = s.match(/\b(\d{4,9})\b/);
-    return polos ? parseInt(polos[1], 10) : 0;
+    const t = teks.toLowerCase().replace(/rp\.?\s*/g, "").trim();
+    const cocokSatuan = t.match(/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/);
+    if (cocokSatuan) {
+      let angka = parseFloat(cocokSatuan[1].replace(",", "."));
+      const unit = cocokSatuan[2];
+      if (unit === "juta" || unit === "jt") return Math.round(angka * 1000000);
+      return Math.round(angka * 1000);
+    }
+    const cocokAngka = t.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/);
+    if (cocokAngka) {
+      return parseInt(cocokAngka[1].replace(/[.,]/g, ""), 10) || 0;
+    }
+    return 0;
   }
 
-  const cekPanel = setInterval(function() {
+  function hitungDariMasterResep(teks, qty) {
+    if (typeof masterResep === "undefined" || !Array.isArray(masterResep)) return 0;
+    const q = teks.toLowerCase();
+    const temu = masterResep.find(r => r.Nama_Produk && q.includes(r.Nama_Produk.toLowerCase()));
+    if (temu && Number(temu.Harga_Jual_Acuan) > 0) {
+      return Number(temu.Harga_Jual_Acuan) * (qty || 1);
+    }
+    return 0;
+  }
+
+  function sinkronNominalOtomatis() {
     const elMentah = document.getElementById("revMentah");
-    const elNom = document.getElementById("revNominal");
-    if (elMentah && elNom && elMentah.value && (!elNom.value || Number(elNom.value) <= 0)) {
-      const hasil = bacaAngkaSuara(elMentah.value);
-      if (hasil > 0) elNom.value = hasil;
+    const elNominal = document.getElementById("revNominal");
+    const elQty = document.getElementById("revQty");
+    if (!elMentah || !elNominal) return;
+    const mentah = elMentah.value || "";
+    const qty = elQty ? (parseFloat(elQty.value) || 1) : 1;
+    let hasil = ekstrakNominalPintar(mentah);
+    if (hasil <= 0) hasil = hitungDariMasterResep(mentah, qty);
+    if (hasil > 0 && (!elNominal.value || Number(elNominal.value) === 0)) {
+      elNominal.value = hasil;
     }
-  }, 500);
+  }
 
-  window.bukaKoreksiTx = function(idTx) {
-    const list = typeof dbTx !== "undefined" ? dbTx : [];
-    const tx = list.find(x => String(x.id) === String(idTx));
-    if (!tx) return;
-    const ketBaru = prompt("Koreksi Keterangan (" + tx.id + "):", tx.keterangan || "");
+  window.koreksiItemRiwayat = function (idTx) {
+    const kunci = Object.keys(localStorage).find(k => {
+      try {
+        const d = JSON.parse(localStorage.getItem(k));
+        return Array.isArray(d) && d.some(x => String(x.id || x.ID) === String(idTx));
+      } catch (e) { return false; }
+    });
+    if (!kunci) return alert("Data transaksi tidak ditemukan di penyimpanan lokal.");
+    const daftar = JSON.parse(localStorage.getItem(kunci));
+    const idx = daftar.findIndex(x => String(x.id || x.ID) === String(idTx));
+    if (idx === -1) return;
+
+    const item = daftar[idx];
+    const ketLama = item.keterangan || item.Keterangan || "";
+    const nomLama = item.nominal || item.Nominal || 0;
+
+    const ketBaru = prompt("Koreksi Keterangan:", ketLama);
     if (ketBaru === null) return;
-    const nomBaru = parseInt(String(prompt("Koreksi Nominal (Rp):", tx.nominal || 0) || "").replace(/[^\d]/g, ""), 10) || 0;
-    if (nomBaru <= 0) return;
+    const nomInput = prompt("Koreksi Nominal (angka saja):", nomLama);
+    if (nomInput === null) return;
+    const nomBaru = parseInt(String(nomInput).replace(/\D/g, ""), 10);
+    if (isNaN(nomBaru) || nomBaru <= 0) return alert("Nominal tidak valid.");
 
-    tx.keterangan = ketBaru.trim();
-    tx.nominal = nomBaru;
-    localStorage.setItem("sg_pribadi_tx", JSON.stringify(list));
-    if (typeof sinkronTampilanAtas === "function") sinkronTampilanAtas();
-    if (typeof gasUrl !== "undefined" && gasUrl) {
-      fetch(gasUrl, {
+    if ("keterangan" in item) item.keterangan = ketBaru.trim();
+    if ("Keterangan" in item) item.Keterangan = ketBaru.trim();
+    if ("nominal" in item) item.nominal = nomBaru;
+    if ("Nominal" in item) item.Nominal = nomBaru;
+
+    localStorage.setItem(kunci, JSON.stringify(daftar));
+    const urlGas = localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
+    if (urlGas) {
+      fetch(urlGas, {
         method: "POST",
-        body: JSON.stringify({
-          action: "update", id: tx.id, tanggal: tx.tanggal, entitas: tx.entitas,
-          jenis: tx.jenis, kategori: tx.kategori, keterangan: tx.keterangan, nominal: tx.nominal
-        })
-      }).catch(function() {});
+        body: JSON.stringify({ action: "update", id: idTx, keterangan: ketBaru.trim(), nominal: nomBaru })
+      }).catch(() => {});
     }
+    if (typeof renderRiwayat === "function") renderRiwayat();
+    if (typeof hitungRingkasanKas === "function") hitungRingkasanKas();
   };
 
-  const renderAsli = window.renderRiwayat;
-  if (typeof renderAsli === "function") {
-    window.renderRiwayat = function() {
-      renderAsli.apply(this, arguments);
-      const box = document.getElementById("listRiwayat");
-      if (!box) return;
-      box.querySelectorAll(".tx-item").forEach(function(item) {
-        if (item.querySelector(".btn-kor-patch")) return;
-        const teks = item.textContent || "";
-        const list = typeof dbTx !== "undefined" ? dbTx : [];
-        const cocok = list.find(t => teks.includes(t.keterangan) && teks.includes(Number(t.nominal || 0).toLocaleString("id-ID")));
-        if (cocok) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn-kor-patch";
-          btn.textContent = "✏️ Koreksi";
-          btn.style.cssText = "margin-left:8px;padding:3px 8px;font-size:11px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;";
-          btn.onclick = function() { window.bukaKoreksiTx(cocok.id); };
-          item.appendChild(btn);
-        }
-      });
-    };
+  function pasangTombolKoreksi() {
+    const wadah = document.getElementById("listRiwayat");
+    if (!wadah) return;
+    wadah.querySelectorAll("[data-id]").forEach(kartu => {
+      if (kartu.querySelector(".btn-koreksi-patch")) return;
+      const idTx = kartu.getAttribute("data-id");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-koreksi-patch";
+      btn.textContent = "✏️ Koreksi";
+      btn.style.cssText = "margin-top:6px;padding:4px 10px;font-size:12px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;";
+      btn.onclick = () => window.koreksiItemRiwayat(idTx);
+      kartu.appendChild(btn);
+    });
   }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const elMentah = document.getElementById("revMentah");
+    if (elMentah) {
+      elMentah.addEventListener("input", sinkronNominalOtomatis);
+      elMentah.addEventListener("change", sinkronNominalOtomatis);
+    }
+    const obs = new MutationObserver(() => {
+      sinkronNominalOtomatis();
+      pasangTombolKoreksi();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    pasangTombolKoreksi();
+  });
 })();
