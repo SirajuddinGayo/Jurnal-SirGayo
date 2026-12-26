@@ -52,7 +52,7 @@
     const paket = cariDataTransaksi();
     if (!paket) return alert("Data transaksi lokal tidak ditemukan.");
     const { kunci, daftar } = paket;
-    const bersih = teksKartu.replace(/✏️\s*Koreksi/g, "").toLowerCase();
+    const bersih = teksKartu.replace(/✏️\s*Koreksi|🗑️\s*Hapus/g, "").toLowerCase();
 
     let idx = daftar.findIndex(x => {
       const ket = String(x.keterangan || x.Keterangan || "").toLowerCase();
@@ -88,6 +88,28 @@
     if (typeof renderRiwayat === "function") renderRiwayat();
     if (typeof hitungRingkasanKas === "function") hitungRingkasanKas();
   };
+  window.hapusByTeks = function (teksKartu) {
+    const paket = cariDataTransaksi();
+    if (!paket) return alert("Data transaksi lokal tidak ditemukan.");
+    const { kunci, daftar } = paket;
+    const bersih = teksKartu.replace(/✏️\s*Koreksi|🗑️\s*Hapus/g, "").toLowerCase();
+    const idx = daftar.findIndex(x => {
+      const ket = String(x.keterangan || x.Keterangan || "").toLowerCase();
+      return ket.length >= 3 && bersih.includes(ket);
+    });
+    if (idx === -1) return alert("Baris transaksi tidak cocok dengan memori lokal.");
+    const item = daftar[idx];
+    if (!confirm("Yakin hapus transaksi: " + (item.keterangan || item.Keterangan || "") + "?")) return;
+    const idTx = item.id || item.ID || "";
+    daftar.splice(idx, 1);
+    localStorage.setItem(kunci, JSON.stringify(daftar));
+    const urlGas = localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
+    if (urlGas && idTx) {
+      fetch(urlGas, { method: "POST", body: JSON.stringify({ action: "delete", id: idTx }) }).catch(() => {});
+    }
+    if (typeof renderRiwayat === "function") renderRiwayat();
+    if (typeof hitungRingkasanKas === "function") hitungRingkasanKas();
+  };
 
   function pasangTombolKoreksi() {
     const wadah = document.getElementById("listRiwayat");
@@ -102,6 +124,14 @@
       btn.style.cssText = "display:inline-block;margin-top:6px;padding:4px 10px;font-size:12px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;";
       btn.onclick = () => window.koreksiByTeks(kartu.innerText || kartu.textContent);
       kartu.appendChild(btn);
+            const btnHapus = document.createElement("button");
+      btnHapus.type = "button";
+      btnHapus.className = "btn-hapus-patch";
+      btnHapus.textContent = "🗑️ Hapus";
+      btnHapus.style.cssText = "display:inline-block;margin-top:6px;margin-left:6px;padding:4px 10px;font-size:12px;border:1px solid #dc2626;background:#fef2f2;color:#b91c1c;border-radius:6px;cursor:pointer;";
+      btnHapus.onclick = () => window.hapusByTeks(kartu.innerText || kartu.textContent);
+      kartu.appendChild(btnHapus);
+
     });
   }
 
