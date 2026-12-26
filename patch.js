@@ -11,9 +11,7 @@
       return Math.round(angka * 1000);
     }
     const cocokAngka = t.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b/);
-    if (cocokAngka) {
-      return parseInt(cocokAngka[1].replace(/[.,]/g, ""), 10) || 0;
-    }
+    if (cocokAngka) return parseInt(cocokAngka[1].replace(/[.,]/g, ""), 10) || 0;
     return 0;
   }
 
@@ -21,9 +19,7 @@
     if (typeof masterResep === "undefined" || !Array.isArray(masterResep)) return 0;
     const q = teks.toLowerCase();
     const temu = masterResep.find(r => r.Nama_Produk && q.includes(r.Nama_Produk.toLowerCase()));
-    if (temu && Number(temu.Harga_Jual_Acuan) > 0) {
-      return Number(temu.Harga_Jual_Acuan) * (qty || 1);
-    }
+    if (temu && Number(temu.Harga_Jual_Acuan) > 0) return Number(temu.Harga_Jual_Acuan) * (qty || 1);
     return 0;
   }
 
@@ -36,26 +32,38 @@
     const qty = elQty ? (parseFloat(elQty.value) || 1) : 1;
     let hasil = ekstrakNominalPintar(mentah);
     if (hasil <= 0) hasil = hitungDariMasterResep(mentah, qty);
-    if (hasil > 0 && (!elNominal.value || Number(elNominal.value) === 0)) {
-      elNominal.value = hasil;
-    }
+    if (hasil > 0 && (!elNominal.value || Number(elNominal.value) === 0)) elNominal.value = hasil;
   }
 
-  window.koreksiItemRiwayat = function (idTx) {
-    const kunci = Object.keys(localStorage).find(k => {
+  function cariDataTransaksi() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
       try {
         const d = JSON.parse(localStorage.getItem(k));
-        return Array.isArray(d) && d.some(x => String(x.id || x.ID) === String(idTx));
-      } catch (e) { return false; }
+        if (Array.isArray(d) && d.length > 0 && (d[0].nominal !== undefined || d[0].Nominal !== undefined)) {
+          return { kunci: k, daftar: d };
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  window.koreksiByTeks = function (teksKartu) {
+    const paket = cariDataTransaksi();
+    if (!paket) return alert("Data transaksi lokal tidak ditemukan.");
+    const { kunci, daftar } = paket;
+    const bersih = teksKartu.replace(/✏️\s*Koreksi/g, "").toLowerCase();
+
+    let idx = daftar.findIndex(x => {
+      const ket = String(x.keterangan || x.Keterangan || "").toLowerCase();
+      return ket.length >= 3 && bersih.includes(ket);
     });
-    if (!kunci) return alert("Data transaksi tidak ditemukan di penyimpanan lokal.");
-    const daftar = JSON.parse(localStorage.getItem(kunci));
-    const idx = daftar.findIndex(x => String(x.id || x.ID) === String(idTx));
-    if (idx === -1) return;
+    if (idx === -1) return alert("Baris transaksi tidak cocok dengan memori lokal.");
 
     const item = daftar[idx];
     const ketLama = item.keterangan || item.Keterangan || "";
     const nomLama = item.nominal || item.Nominal || 0;
+    const idTx = item.id || item.ID || "";
 
     const ketBaru = prompt("Koreksi Keterangan:", ketLama);
     if (ketBaru === null) return;
@@ -71,7 +79,7 @@
 
     localStorage.setItem(kunci, JSON.stringify(daftar));
     const urlGas = localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
-    if (urlGas) {
+    if (urlGas && idTx) {
       fetch(urlGas, {
         method: "POST",
         body: JSON.stringify({ action: "update", id: idTx, keterangan: ketBaru.trim(), nominal: nomBaru })
@@ -84,15 +92,15 @@
   function pasangTombolKoreksi() {
     const wadah = document.getElementById("listRiwayat");
     if (!wadah) return;
-    wadah.querySelectorAll("[data-id]").forEach(kartu => {
+    Array.from(wadah.children).forEach(kartu => {
       if (kartu.querySelector(".btn-koreksi-patch")) return;
-      const idTx = kartu.getAttribute("data-id");
+      if (!kartu.textContent || kartu.textContent.trim().length < 5) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn-koreksi-patch";
       btn.textContent = "✏️ Koreksi";
-      btn.style.cssText = "margin-top:6px;padding:4px 10px;font-size:12px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;";
-      btn.onclick = () => window.koreksiItemRiwayat(idTx);
+      btn.style.cssText = "display:inline-block;margin-top:6px;padding:4px 10px;font-size:12px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;";
+      btn.onclick = () => window.koreksiByTeks(kartu.innerText || kartu.textContent);
       kartu.appendChild(btn);
     });
   }
@@ -108,6 +116,6 @@
       pasangTombolKoreksi();
     });
     obs.observe(document.body, { childList: true, subtree: true });
-    pasangTombolKoreksi();
+    setTimeout(pasangTombolKoreksi, 500);
   });
 })();
