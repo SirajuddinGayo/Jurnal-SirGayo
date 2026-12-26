@@ -69,6 +69,38 @@
     <div id="statusBar" class="status-bar"></div>
 
     <div class="card">
+<div class="row" style="margin-bottom:10px;">
+  <div id="barPilEntitas" style="display:flex;gap:6px;flex-wrap:wrap;">
+    <button type="button" class="pil-ent" data-ent="Pribadi" onclick="pilihEntitasCepat('Pribadi')">Pribadi</button>
+    <button type="button" class="pil-ent" data-ent="SirGayo Coffee" onclick="pilihEntitasCepat('SirGayo Coffee')">SirGayo Coffee</button>
+    <button type="button" class="pil-ent" data-ent="SirGayo Marinasi" onclick="pilihEntitasCepat('SirGayo Marinasi')">SirGayo Marinasi</button>
+    <button type="button" class="pil-ent" data-ent="Deplafon" onclick="pilihEntitasCepat('Deplafon')">Deplafon</button>
+    <button type="button" class="pil-ent" data-ent="DBA" onclick="pilihEntitasCepat('DBA')">DBA</button>
+  </div>
+  <div id="barPilProyek" style="display:none;margin-top:8px;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+    <label style="font-size:11px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:4px;">Pilih / Ketik Proyek DBA:</label>
+    <select id="selProyekCepat" onchange="pilihProyekDariList()" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:12px;">
+      <option value="">-- Semua Proyek DBA --</option>
+    </select>
+  </div>
+</div>
+
+<div class="grid-3 row" style="gap:8px;margin-bottom:12px;">
+  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px;text-align:center;">
+    <div style="font-size:11px;color:#15803d;font-weight:600;">Uang Masuk</div>
+    <div id="ringkasMasuk" style="font-size:13px;font-weight:800;color:#166534;margin-top:2px;">Rp 0</div>
+  </div>
+  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px;text-align:center;">
+    <div style="font-size:11px;color:#b91c1c;font-weight:600;">Uang Keluar</div>
+    <div id="ringkasKeluar" style="font-size:13px;font-weight:800;color:#991b1b;margin-top:2px;">Rp 0</div>
+  </div>
+  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px;text-align:center;">
+    <div style="font-size:11px;color:#1d4ed8;font-weight:600;">Saldo</div>
+    <div id="ringkasSaldo" style="font-size:13px;font-weight:800;color:#1e3a8a;margin-top:2px;">Rp 0</div>
+  </div>
+</div>
+
+      
       <div class="grid-2 row">
         <div>
           <label>1. Tanggal</label>
@@ -677,6 +709,8 @@
           masterDir = data.direktori || [];
           localStorage.setItem("sg_pribadi_resep", JSON.stringify(masterResep));
           localStorage.setItem("sg_pribadi_dir", JSON.stringify(masterDir));
+         
+          
           isiDropdownProduk();
           isiDatalistDirektori();
           document.getElementById("syncBadge").textContent = `Aktif • ${[...new Set(masterResep.map(r=>r.Nama_Produk))].length} Produk BOM`;
@@ -708,6 +742,89 @@
       tutupPengaturan();
       tarikMasterData();
     }
+(function pasangGayaPil() {
+  const st = document.createElement("style");
+  st.textContent = ".pil-ent{padding:6px 11px;border-radius:20px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer}.pil-ent.aktif{background:#1e3a8a;color:#fff;border-color:#1e3a8a}";
+  document.head.appendChild(st);
+})();
+
+function pilihEntitasCepat(ent) {
+  const sel = document.getElementById("inpEntitas");
+  if (sel) sel.value = ent;
+  if (typeof onGantiEntitas === "function") onGantiEntitas();
+  sinkronTampilanAtas();
+}
+
+function pilihProyekDariList() {
+  const val = document.getElementById("selProyekCepat").value;
+  const inp = document.getElementById("inpSubProyek");
+  if (inp) inp.value = val;
+  hitungRingkasanKas();
+}
+
+function perbaruiDaftarProyekDBA() {
+  const sel = document.getElementById("selProyekCepat");
+  if (!sel || typeof dbTx === "undefined") return;
+  const lama = sel.value;
+  const setProyek = new Set();
+  dbTx.forEach(t => {
+    if (t.entitas === "DBA") {
+      const m = String(t.keterangan || "").match(/^\[([^\]]+)\]/);
+      if (m && m[1]) setProyek.add(m[1].trim());
+    }
+  });
+  sel.innerHTML = '<option value="">-- Semua Proyek DBA --</option>' +
+    Array.from(setProyek).map(p => '<option value="' + p + '">' + p + '</option>').join("");
+  if (lama && setProyek.has(lama)) sel.value = lama;
+}
+
+function hitungRingkasanKas() {
+  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
+  const data = typeof dbTx !== "undefined" ? dbTx : [];
+  let masuk = 0, keluar = 0;
+
+  data.forEach(t => {
+    if (t.entitas !== ent) return;
+    if (ent === "DBA" && sub) {
+      const ket = String(t.keterangan || "").toLowerCase();
+      if (!ket.includes("[" + sub + "]") && !ket.includes(sub)) return;
+    }
+    const nom = Number(t.nominal) || 0;
+    if (t.jenis === "Pemasukan") masuk += nom;
+    else if (t.jenis === "Pengeluaran") keluar += nom;
+  });
+
+  const elM = document.getElementById("ringkasMasuk");
+  const elK = document.getElementById("ringkasKeluar");
+  const elS = document.getElementById("ringkasSaldo");
+  if (elM) elM.textContent = "Rp " + masuk.toLocaleString("id-ID");
+  if (elK) elK.textContent = "Rp " + keluar.toLocaleString("id-ID");
+  if (elS) elS.textContent = "Rp " + (masuk - keluar).toLocaleString("id-ID");
+}
+
+function sinkronTampilanAtas() {
+  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  document.querySelectorAll(".pil-ent").forEach(btn => {
+    btn.classList.toggle("aktif", btn.getAttribute("data-ent") === ent);
+  });
+  const boxProyek = document.getElementById("barPilProyek");
+  const boxSub = document.getElementById("boxSubProyek");
+  const isDBA = (ent === "DBA");
+  if (boxProyek) boxProyek.style.display = isDBA ? "block" : "none";
+  if (boxSub) boxSub.style.display = isDBA ? "block" : "none";
+  if (isDBA) perbaruiDaftarProyekDBA();
+  hitungRingkasanKas();
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  const selEnt = document.getElementById("inpEntitas");
+  const inpSub = document.getElementById("inpSubProyek");
+  if (selEnt) selEnt.addEventListener("change", sinkronTampilanAtas);
+  if (inpSub) inpSub.addEventListener("input", hitungRingkasanKas);
+  setTimeout(sinkronTampilanAtas, 600);
+  setInterval(hitungRingkasanKas, 2500);
+});
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
