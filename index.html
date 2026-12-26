@@ -153,33 +153,48 @@
         </div>
       </div>
 
-      <div class="row">
+            <div class="row">
         <label>Keterangan Jurnal (Tercatat di Sheet1)</label>
-        <input type="text" id="revKeterangan" placeholder="Uraian transaksi..." />
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="revKeterangan" placeholder="Uraian transaksi..." />
+          <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 10px;cursor:pointer;" onclick="dikteKolom('revKeterangan', false)" title="Dikte Keterangan">🎤</button>
+        </div>
         <div id="bomPreviewBox" class="bom-preview" style="display:none;"></div>
       </div>
 
       <div class="grid-2 row">
         <div>
           <label>Nama Konsumen / Pembeli</label>
-          <input type="text" id="revKonsumen" list="listKonsumen" placeholder="Nama pembeli" oninput="autoIsiWA('Konsumen')" />
+          <div style="display:flex;gap:4px;">
+            <input type="text" id="revKonsumen" list="listKonsumen" placeholder="Nama pembeli" oninput="autoIsiWA('Konsumen')" />
+            <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 8px;cursor:pointer;" onclick="dikteKolom('revKonsumen', false)">🎤</button>
+          </div>
           <datalist id="listKonsumen"></datalist>
         </div>
         <div>
           <label>No. WA Konsumen</label>
-          <input type="tel" id="revWaKonsumen" placeholder="0812..." />
+          <div style="display:flex;gap:4px;">
+            <input type="tel" id="revWaKonsumen" placeholder="0812..." />
+            <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 8px;cursor:pointer;" onclick="dikteKolom('revWaKonsumen', true)">🎤</button>
+          </div>
         </div>
       </div>
 
       <div class="grid-2 row">
         <div>
           <label>Nama Driver / Kurir</label>
-          <input type="text" id="revDriver" list="listDriver" placeholder="Nama driver" oninput="autoIsiWA('Driver')" />
+          <div style="display:flex;gap:4px;">
+            <input type="text" id="revDriver" list="listDriver" placeholder="Nama driver" oninput="autoIsiWA('Driver')" />
+            <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 8px;cursor:pointer;" onclick="dikteKolom('revDriver', false)">🎤</button>
+          </div>
           <datalist id="listDriver"></datalist>
         </div>
         <div>
           <label>No. WA Driver</label>
-          <input type="tel" id="revWaDriver" placeholder="0852..." />
+          <div style="display:flex;gap:4px;">
+            <input type="tel" id="revWaDriver" placeholder="0852..." />
+            <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 8px;cursor:pointer;" onclick="dikteKolom('revWaDriver', true)">🎤</button>
+          </div>
         </div>
       </div>
 
@@ -338,7 +353,7 @@
       }
     }
 
-    function hitungPreviewBOM() {
+       function hitungPreviewBOM() {
       const prod = document.getElementById("revProduk").value;
       const qty = parseFloat(document.getElementById("revQty").value) || 0;
       const box = document.getElementById("bomPreviewBox");
@@ -348,10 +363,32 @@
       const rincian = itemResep.map(r => `${r.Nama_Bahan}: -${(Number(r.Takaran_Per_Unit) * qty).toLocaleString("id-ID")} ${r.Satuan}`).join(" • ");
       box.innerHTML = `<strong>Estimasi Potong Stok (${qty} ${namaRamah(prod)}):</strong><br>${rincian}`;
       box.style.display = "block";
-      const nomEl = document.getElementById("revNominal");
-      if ((!nomEl.value || Number(nomEl.value) === 0) && itemResep[0].Harga_Jual_Acuan) {
-        nomEl.value = Math.round(Number(itemResep[0].Harga_Jual_Acuan) * qty);
+      if (itemResep[0].Harga_Jual_Acuan) {
+        document.getElementById("revNominal").value = Math.round(Number(itemResep[0].Harga_Jual_Acuan) * qty);
       }
+    }
+
+    function dikteKolom(targetId, hanyaAngka) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { tampilStatus("Browser tidak mendukung fitur suara.", false); return; }
+      const rec = new SR();
+      rec.lang = "id-ID";
+      rec.interimResults = false;
+      tampilStatus("🎙️ Silakan ucapkan koreksi untuk kolom tersebut...", true);
+      rec.onresult = (ev) => {
+        let teks = ev.results[0][0].transcript.trim();
+        if (hanyaAngka) {
+          teks = teks.replace(/[^0-9]/g, "");
+          if (teks.startsWith("628")) teks = "0" + teks.slice(2);
+        }
+        const el = document.getElementById(targetId);
+        el.value = teks;
+        if (targetId === "revKonsumen") autoIsiWA("Konsumen");
+        if (targetId === "revDriver") autoIsiWA("Driver");
+        tampilStatus("Kolom berhasil diperbarui lewat suara!", true);
+      };
+      rec.onerror = () => tampilStatus("Gagal menangkap suara koreksi, coba ulangi.", false);
+      rec.start();
     }
 
     function rapatkanNomorHP(str) {
