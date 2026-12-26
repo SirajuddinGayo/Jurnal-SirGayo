@@ -721,7 +721,8 @@ async function tarikMasterData() {
   if (!gasUrl) { tampilStatus("Isi URL Web App di menu Pengaturan dulu.", false); return; }
   try {
     document.getElementById("syncBadge").textContent = "Memuat Data...";
-    const res = await fetch(gasUrl + "?mode=master");
+        const res = await fetch(gasUrl);
+
     const data = await res.json();
     if (data.status === "success") {
       if (Array.isArray(data.transaksi)) {
