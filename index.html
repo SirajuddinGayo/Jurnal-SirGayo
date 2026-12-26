@@ -400,7 +400,6 @@
       document.getElementById("revKeterangan").value = sub ? `[${sub}] ${teks}` : teks;
       document.getElementById("panelKoreksi").scrollIntoView({ behavior: "smooth" });
     }
-
     function resetForm() {
       document.getElementById("inpPintar").value = "";
       document.getElementById("revMentah").value = "";
@@ -408,3 +407,133 @@
       document.getElementById("revProduk").value = "";
       document.getElementById("revQty").value = 1;
       document.getElementById("revNominal").value = "";
+      document.getElementById("revKeterangan").value = "";
+      document.getElementById("revKonsumen").value = "";
+      document.getElementById("revWaKonsumen").value = "";
+      document.getElementById("revDriver").value = "";
+      document.getElementById("revWaDriver").value = "";
+      document.getElementById("bomPreviewBox").style.display = "none";
+    }
+
+    async function konfirmasiSimpan() {
+      const nom = Number(document.getElementById("revNominal").value) || 0;
+      const ket = document.getElementById("revKeterangan").value.trim();
+      if (nom <= 0 || !ket) { tampilStatus("Nominal dan Keterangan wajib diisi sebelum simpan.", false); return; }
+
+      const tx = {
+        action: "create",
+        id: "SG-" + Date.now(),
+        tanggal: document.getElementById("inpTanggal").value,
+        entitas: document.getElementById("inpEntitas").value,
+        jenis: document.getElementById("revJenis").value,
+        kategori: document.getElementById("revKategori").value,
+        produk: document.getElementById("revProduk").value,
+        qty: Number(document.getElementById("revQty").value) || 1,
+        keterangan: ket,
+        nominal: nom,
+        konsumen: document.getElementById("revKonsumen").value.trim(),
+        wa_konsumen: document.getElementById("revWaKonsumen").value.trim(),
+        driver: document.getElementById("revDriver").value.trim(),
+        wa_driver: document.getElementById("revWaDriver").value.trim(),
+        synced: false
+      };
+
+      dbTx.unshift(tx);
+      localStorage.setItem("sg_pribadi_tx", JSON.stringify(dbTx));
+      renderRiwayat();
+      resetForm();
+
+      if (!gasUrl) { tampilStatus("Tersimpan lokal (URL Sheets belum diatur).", true); return; }
+      try {
+        document.getElementById("syncBadge").textContent = "Mengirim ke Sheets...";
+        const res = await fetch(gasUrl, { method: "POST", body: JSON.stringify(tx) });
+        const out = await res.json();
+        if (out.status === "success" || out.status === "duplicate") {
+          tx.synced = true;
+          localStorage.setItem("sg_pribadi_tx", JSON.stringify(dbTx));
+          renderRiwayat();
+          document.getElementById("syncBadge").textContent = "Mode Pribadi • Tersinkron";
+          tampilStatus("Berhasil disimpan ke Google Sheets & stok diperbarui!", true);
+        } else {
+          tampilStatus("Tersimpan lokal, Sheets membalas: " + out.message, false);
+        }
+      } catch (e) {
+        document.getElementById("syncBadge").textContent = "Mode Offline • Antre Sync";
+        tampilStatus("Offline: Tersimpan di HP, akan dikirim saat online.", true);
+      }
+    }
+
+    function renderRiwayat() {
+      const tgl = document.getElementById("inpTanggal").value;
+      const hariIni = dbTx.filter(t => t.tanggal === tgl);
+      document.getElementById("jmlTx").textContent = hariIni.length;
+      const box = document.getElementById("listRiwayat");
+      if (hariIni.length === 0) { box.innerHTML = "Belum ada transaksi hari ini."; return; }
+      box.innerHTML = hariIni.map(t => `
+        <div class="tx-item">
+          <div>
+            <span class="badge ${t.jenis === "Pemasukan" ? "badge-in" : "badge-out"}">${t.entitas}</span>
+            <strong style="margin-left:4px;">${t.keterangan}</strong>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">
+              ${t.konsumen ? `👤 ${t.konsumen} (${t.wa_konsumen || "-"}) ` : ""}
+              ${t.driver ? `🛵 ${t.driver} (${t.wa_driver || "-"})` : ""}
+            </div>
+          </div>
+          <div style="text-align:right;white-space:nowrap;">
+            <strong style="color:${t.jenis === "Pemasukan" ? "var(--ok)" : "var(--err)"}">Rp ${Number(t.nominal).toLocaleString("id-ID")}</strong>
+            <div style="font-size:10px;color:var(--muted);">${t.synced ? "☁️ OK" : "📱 Lokal"}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function tarikMasterData() {
+      if (!gasUrl) { tampilStatus("Isi URL Web App di menu Pengaturan dulu.", false); return; }
+      try {
+        document.getElementById("syncBadge").textContent = "Memuat Resep & Direktori...";
+        const res = await fetch(gasUrl + "?mode=master");
+        const data = await res.json();
+        if (data.status === "success") {
+          masterResep = data.resep || [];
+          masterDir = data.direktori || [];
+          localStorage.setItem("sg_pribadi_resep", JSON.stringify(masterResep));
+          localStorage.setItem("sg_pribadi_dir", JSON.stringify(masterDir));
+          isiDropdownProduk();
+          isiDatalistDirektori();
+          document.getElementById("syncBadge").textContent = `Aktif • ${[...new Set(masterResep.map(r=>r.Nama_Produk))].length} Produk BOM`;
+          tampilStatus("Resep BOM & Direktori WA berhasil diperbarui!", true);
+        }
+      } catch (e) {
+        tampilStatus("Gagal menarik data master. Cek koneksi & URL Web App.", false);
+      }
+    }
+
+    function eksporCSV() {
+      const header = ["ID,Tanggal,Entitas,Jenis,Kategori,Keterangan,Nominal,Konsumen,WA_Konsumen,Driver,WA_Driver"];
+      const rows = dbTx.map(t => [t.id, t.tanggal, t.entitas, t.jenis, t.kategori, `"${String(t.keterangan).replace(/"/g, '""')}"`, t.nominal, t.konsumen, t.wa_konsumen, t.driver, t.wa_driver].join(","));
+      const blob = new Blob([header.concat(rows).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "jurnal_sirgayo_" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.click();
+    }
+
+    function bukaPengaturan() {
+      document.getElementById("cfgUrl").value = gasUrl;
+      document.getElementById("modalSetting").classList.add("open");
+    }
+    function tutupPengaturan() { document.getElementById("modalSetting").classList.remove("open"); }
+    function simpanPengaturan() {
+      gasUrl = document.getElementById("cfgUrl").value.trim();
+      localStorage.setItem("sg_pribadi_url", gasUrl);
+      tutupPengaturan();
+      tarikMasterData();
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
