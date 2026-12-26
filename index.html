@@ -531,7 +531,17 @@
       document.getElementById("panelKoreksi").scrollIntoView({ behavior: "smooth" });
     }
 
-    function resetForm() {
+        function resetForm() {
+      if (sedangRekam && recAktif) {
+        sedangRekam = false;
+        try { recAktif.stop(); } catch (e) {}
+      }
+      teksTerkumpul = "";
+      const btn = document.getElementById("btnVoice");
+      if (btn) {
+        btn.classList.remove("listening");
+        btn.textContent = "🎤 Tekan & Bicara Transaksi";
+      }
       document.getElementById("inpPintar").value = "";
       document.getElementById("revMentah").value = "";
       document.getElementById("boxTranskrip").style.display = "none";
@@ -544,7 +554,9 @@
       document.getElementById("revDriver").value = "";
       document.getElementById("revWaDriver").value = "";
       document.getElementById("bomPreviewBox").style.display = "none";
+      tampilStatus("Form & rekaman suara dibersihkan.", true);
     }
+
 
     async function konfirmasiSimpan() {
       const nom = Number(document.getElementById("revNominal").value) || 0;
