@@ -102,3 +102,16 @@ window.resetOrUpdateStok = function (id, nilaiBaru) {
     localStorage.setItem("sirgayo_stok_bahan", JSON.stringify(stokList));
   }
 };
+
+
+/* Bagian 3: Pencatat Riwayat Perubahan Stok Lengkap Tanggal & Waktu Detik */
+window.catatLogStok = function (namaBahan, tipeMutasi, jumlah, satuan, sisaAkhir) {
+  const logs = JSON.parse(localStorage.getItem("sirgayo_log_stok") || "[]");
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const waktuDetik = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  logs.unshift({ waktu: waktuDetik, bahan: namaBahan, tipe: tipeMutasi, jumlah: jumlah, satuan: satuan, sisa: sisaAkhir });
+  if (logs.length > 100) logs.length = 100;
+  localStorage.setItem("sirgayo_log_stok", JSON.stringify(logs));
+};
+
