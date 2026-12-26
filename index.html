@@ -690,36 +690,64 @@
     }
 
     function renderRiwayat() {
-      const tgl = document.getElementById("inpTanggal").value;
-      const hariIni = dbTx.filter(t => t.tanggal === tgl);
-      document.getElementById("jmlTx").textContent = hariIni.length;
-      const box = document.getElementById("listRiwayat");
-      if (hariIni.length === 0) { box.innerHTML = "Belum ada transaksi hari ini."; return; }
-      box.innerHTML = hariIni.map(t => `<div class="tx-item"><div><span class="badge ${t.jenis === "Pemasukan" ? "badge-in" : "badge-out"}">${t.entitas}</span> <strong style="margin-left:4px;">${t.keterangan}</strong><div style="font-size:11px;color:var(--muted);margin-top:2px;">${t.konsumen ? `👤 ${t.konsumen} (${t.wa_konsumen || "-"}) ` : ""}${t.driver ? `🛵 ${t.driver} (${t.wa_driver || "-"})` : ""}</div></div><div style="text-align:right;white-space:nowrap;"><strong style="color:${t.jenis === "Pemasukan" ? "var(--ok)" : "var(--err)"}">Rp ${Number(t.nominal).toLocaleString("id-ID")}</strong><div style="font-size:10px;color:var(--muted);">${t.synced ? "☁️ OK" : "📱 Lokal"}</div></div></div>`).join("");
+  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
+  const daftar = dbTx.filter(t => {
+    if (t.entitas !== ent) return false;
+    if (ent === "DBA" && sub) {
+      const ket = String(t.keterangan || "").toLowerCase();
+      if (!ket.includes("[" + sub + "]") && !ket.includes(sub)) return false;
     }
+    return true;
+  }).slice().reverse();
 
-    async function tarikMasterData() {
-      if (!gasUrl) { tampilStatus("Isi URL Web App di menu Pengaturan dulu.", false); return; }
-      try {
-        document.getElementById("syncBadge").textContent = "Memuat Resep & Direktori...";
-        const res = await fetch(gasUrl + "?mode=master");
-        const data = await res.json();
-        if (data.status === "success") {
-          masterResep = data.resep || [];
-          masterDir = data.direktori || [];
-          localStorage.setItem("sg_pribadi_resep", JSON.stringify(masterResep));
-          localStorage.setItem("sg_pribadi_dir", JSON.stringify(masterDir));
-         
-          
-          isiDropdownProduk();
-          isiDatalistDirektori();
-          document.getElementById("syncBadge").textContent = `Aktif • ${[...new Set(masterResep.map(r=>r.Nama_Produk))].length} Produk BOM`;
-          tampilStatus("Resep BOM & Direktori WA berhasil diperbarui!", true);
-        }
-      } catch (e) {
-        tampilStatus("Gagal menarik data master. Cek koneksi & URL Web App.", false);
+  const jmlEl = document.getElementById("jmlTx");
+  if (jmlEl) jmlEl.textContent = daftar.length;
+  const box = document.getElementById("listRiwayat");
+  if (!box) return;
+  if (daftar.length === 0) {
+    box.innerHTML = "Belum ada transaksi untuk " + ent + ".";
+    return;
+  }
+  box.innerHTML = daftar.map(t => {
+    const isMasuk = (t.jenis === "Pemasukan" || t.jenis === "Masuk");
+    const cls = isMasuk ? "badge-in" : "badge-out";
+    const tanda = isMasuk ? "+" : "-";
+    return `<div class="tx-item"><div><span class="badge ${cls}">${t.jenis}</span> <strong>${t.tanggal}</strong> • ${t.kategori}<br><span style="color:#334155">${t.keterangan || "-"}</span></div><div style="font-weight:800;white-space:nowrap">${tanda}Rp ${Number(t.nominal || 0).toLocaleString("id-ID")}</div></div>`;
+  }).join("");
+}
+
+async function tarikMasterData() {
+  if (!gasUrl) { tampilStatus("Isi URL Web App di menu Pengaturan dulu.", false); return; }
+  try {
+    document.getElementById("syncBadge").textContent = "Memuat Data...";
+    const res = await fetch(gasUrl + "?mode=master");
+    const data = await res.json();
+    if (data.status === "success") {
+      if (Array.isArray(data.transaksi)) {
+        dbTx = data.transaksi.map(r => ({
+          id: r.ID, tanggal: String(r.Tanggal || "").slice(0, 10), entitas: r.Entitas,
+          jenis: r.Jenis, kategori: r.Kategori, keterangan: r.Keterangan,
+          nominal: Number(r.Nominal) || 0, konsumen: r.Konsumen || "",
+          wa_konsumen: r.WA_Konsumen || "", driver: r.Driver || "", wa_driver: r.WA_Driver || ""
+        }));
+        localStorage.setItem("sg_pribadi_tx", JSON.stringify(dbTx));
       }
+      masterResep = data.resep || [];
+      masterDir = data.direktori || [];
+      localStorage.setItem("sg_pribadi_resep", JSON.stringify(masterResep));
+      localStorage.setItem("sg_pribadi_dir", JSON.stringify(masterDir));
+      isiDropdownProduk();
+      isiDatalistDirektori();
+      if (typeof sinkronTampilanAtas === "function") sinkronTampilanAtas();
+      renderRiwayat();
+      document.getElementById("syncBadge").textContent = "Aktif • " + dbTx.length + " Tx";
     }
+  } catch (e) {
+    document.getElementById("syncBadge").textContent = "Offline";
+  }
+}
+
 
     function eksporCSV() {
       const header = ["ID,Tanggal,Entitas,Jenis,Kategori,Keterangan,Nominal,Konsumen,WA_Konsumen,Driver,WA_Driver"];
