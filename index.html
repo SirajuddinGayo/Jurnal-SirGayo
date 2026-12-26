@@ -785,10 +785,15 @@ async function tarikMasterData() {
   document.head.appendChild(st);
 })();
 
+window.filterEntitasAtas = "Semua";
+
 function pilihEntitasCepat(ent) {
-  const sel = document.getElementById("inpEntitas");
-  if (sel) sel.value = ent;
-  if (typeof onGantiEntitas === "function") onGantiEntitas();
+  window.filterEntitasAtas = ent;
+  if (ent !== "Semua") {
+    const sel = document.getElementById("inpEntitas");
+    if (sel) sel.value = ent;
+    if (typeof onGantiEntitas === "function") onGantiEntitas();
+  }
   sinkronTampilanAtas();
 }
 
@@ -796,7 +801,7 @@ function pilihProyekDariList() {
   const val = document.getElementById("selProyekCepat").value;
   const inp = document.getElementById("inpSubProyek");
   if (inp) inp.value = val;
-  hitungRingkasanKas();
+  sinkronTampilanAtas();
 }
 
 function perbaruiDaftarProyekDBA() {
@@ -816,14 +821,16 @@ function perbaruiDaftarProyekDBA() {
 }
 
 function hitungRingkasanKas() {
-  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  const ent = window.filterEntitasAtas || "Semua";
   const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
   const bulan = ((document.getElementById("inpTanggal") || {}).value || "").slice(0, 7);
   const data = typeof dbTx !== "undefined" ? dbTx : [];
   const listSA = window.masterSaldoAwal || JSON.parse(localStorage.getItem("sg_pribadi_saldo_awal") || "[]");
 
   let saldoLalu = 0;
-  if (!(ent === "DBA" && sub)) {
+  if (ent === "Semua") {
+    listSA.forEach(sa => { saldoLalu += (Number(sa.Kas_Awal) || 0) + (Number(sa.Bank_Awal) || 0); });
+  } else if (!(ent === "DBA" && sub)) {
     const sa = listSA.find(s => s.Entitas === ent);
     if (sa) saldoLalu += (Number(sa.Kas_Awal) || 0) + (Number(sa.Bank_Awal) || 0);
   }
@@ -831,7 +838,7 @@ function hitungRingkasanKas() {
   let masukBulanIni = 0, keluarBulanIni = 0;
 
   data.forEach(t => {
-    if (t.entitas !== ent) return;
+    if (ent !== "Semua" && t.entitas !== ent) return;
     if (ent === "DBA" && sub) {
       const ket = String(t.keterangan || "").toLowerCase();
       if (!ket.includes("[" + sub + "]") && !ket.includes(sub)) return;
@@ -862,7 +869,7 @@ function hitungRingkasanKas() {
 }
 
 function sinkronTampilanAtas() {
-  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  const ent = window.filterEntitasAtas || "Semua";
   document.querySelectorAll(".pil-ent").forEach(btn => {
     btn.classList.toggle("aktif", btn.getAttribute("data-ent") === ent);
   });
@@ -880,12 +887,13 @@ document.addEventListener("DOMContentLoaded", function() {
   const selEnt = document.getElementById("inpEntitas");
   const inpSub = document.getElementById("inpSubProyek");
   const inpTgl = document.getElementById("inpTanggal");
-  if (selEnt) selEnt.addEventListener("change", sinkronTampilanAtas);
+  if (selEnt) selEnt.addEventListener("change", function() { pilihEntitasCepat(selEnt.value); });
   if (inpSub) inpSub.addEventListener("input", sinkronTampilanAtas);
   if (inpTgl) inpTgl.addEventListener("change", sinkronTampilanAtas);
   setTimeout(sinkronTampilanAtas, 600);
   setInterval(hitungRingkasanKas, 2500);
 });
+
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
