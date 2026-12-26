@@ -692,8 +692,10 @@
     function renderRiwayat() {
   const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
   const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
+  const bulan = ((document.getElementById("inpTanggal") || {}).value || "").slice(0, 7);
   const daftar = dbTx.filter(t => {
     if (t.entitas !== ent) return false;
+    if (bulan && String(t.tanggal || "").slice(0, 7) !== bulan) return false;
     if (ent === "DBA" && sub) {
       const ket = String(t.keterangan || "").toLowerCase();
       if (!ket.includes("[" + sub + "]") && !ket.includes(sub)) return false;
@@ -702,11 +704,11 @@
   }).slice().reverse();
 
   const jmlEl = document.getElementById("jmlTx");
-  if (jmlEl) jmlEl.textContent = daftar.length;
+  if (jmlEl) jmlEl.textContent = daftar.length + " (" + bulan + ")";
   const box = document.getElementById("listRiwayat");
   if (!box) return;
   if (daftar.length === 0) {
-    box.innerHTML = "Belum ada transaksi untuk " + ent + ".";
+    box.innerHTML = "Belum ada transaksi " + ent + " pada bulan " + bulan + ".";
     return;
   }
   box.innerHTML = daftar.map(t => {
@@ -736,6 +738,10 @@ async function tarikMasterData() {
       }
       masterResep = data.resep || [];
       masterDir = data.direktori || [];
+           window.masterSaldoAwal = data.saldo_awal || [];
+      localStorage.setItem("sg_pribadi_saldo_awal", JSON.stringify(window.masterSaldoAwal));
+
+      
       localStorage.setItem("sg_pribadi_resep", JSON.stringify(masterResep));
       localStorage.setItem("sg_pribadi_dir", JSON.stringify(masterDir));
       isiDropdownProduk();
@@ -810,8 +816,17 @@ function perbaruiDaftarProyekDBA() {
 function hitungRingkasanKas() {
   const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
   const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
+  const bulan = ((document.getElementById("inpTanggal") || {}).value || "").slice(0, 7);
   const data = typeof dbTx !== "undefined" ? dbTx : [];
-  let masuk = 0, keluar = 0;
+  const listSA = window.masterSaldoAwal || JSON.parse(localStorage.getItem("sg_pribadi_saldo_awal") || "[]");
+
+  let saldoLalu = 0;
+  if (!(ent === "DBA" && sub)) {
+    const sa = listSA.find(s => s.Entitas === ent);
+    if (sa) saldoLalu += (Number(sa.Kas_Awal) || 0) + (Number(sa.Bank_Awal) || 0);
+  }
+
+  let masukBulanIni = 0, keluarBulanIni = 0;
 
   data.forEach(t => {
     if (t.entitas !== ent) return;
@@ -819,17 +834,29 @@ function hitungRingkasanKas() {
       const ket = String(t.keterangan || "").toLowerCase();
       if (!ket.includes("[" + sub + "]") && !ket.includes(sub)) return;
     }
+    const tglBln = String(t.tanggal || "").slice(0, 7);
+    if (bulan && tglBln > bulan) return;
+
     const nom = Number(t.nominal) || 0;
-    if (t.jenis === "Pemasukan") masuk += nom;
-    else if (t.jenis === "Pengeluaran") keluar += nom;
+    const isMasuk = (t.jenis === "Pemasukan" || t.jenis === "Masuk");
+    const isKeluar = (t.jenis === "Pengeluaran" || t.jenis === "Keluar");
+
+    if (bulan && tglBln < bulan) {
+      if (isMasuk) saldoLalu += nom;
+      else if (isKeluar) saldoLalu -= nom;
+    } else {
+      if (isMasuk) masukBulanIni += nom;
+      else if (isKeluar) keluarBulanIni += nom;
+    }
   });
 
+  const saldoAkhir = saldoLalu + masukBulanIni - keluarBulanIni;
   const elM = document.getElementById("ringkasMasuk");
   const elK = document.getElementById("ringkasKeluar");
   const elS = document.getElementById("ringkasSaldo");
-  if (elM) elM.textContent = "Rp " + masuk.toLocaleString("id-ID");
-  if (elK) elK.textContent = "Rp " + keluar.toLocaleString("id-ID");
-  if (elS) elS.textContent = "Rp " + (masuk - keluar).toLocaleString("id-ID");
+  if (elM) elM.textContent = "Rp " + masukBulanIni.toLocaleString("id-ID");
+  if (elK) elK.textContent = "Rp " + keluarBulanIni.toLocaleString("id-ID");
+  if (elS) elS.textContent = "Rp " + saldoAkhir.toLocaleString("id-ID");
 }
 
 function sinkronTampilanAtas() {
@@ -844,13 +871,16 @@ function sinkronTampilanAtas() {
   if (boxSub) boxSub.style.display = isDBA ? "block" : "none";
   if (isDBA) perbaruiDaftarProyekDBA();
   hitungRingkasanKas();
+  renderRiwayat();
 }
 
 document.addEventListener("DOMContentLoaded", function() {
   const selEnt = document.getElementById("inpEntitas");
   const inpSub = document.getElementById("inpSubProyek");
+  const inpTgl = document.getElementById("inpTanggal");
   if (selEnt) selEnt.addEventListener("change", sinkronTampilanAtas);
-  if (inpSub) inpSub.addEventListener("input", hitungRingkasanKas);
+  if (inpSub) inpSub.addEventListener("input", sinkronTampilanAtas);
+  if (inpTgl) inpTgl.addEventListener("change", sinkronTampilanAtas);
   setTimeout(sinkronTampilanAtas, 600);
   setInterval(hitungRingkasanKas, 2500);
 });
