@@ -368,28 +368,79 @@
       }
     }
 
-    function dikteKolom(targetId, hanyaAngka) {
+        let recKolom = null;
+    let btnKolomAktif = null;
+
+    function konversiKataAngka(str) {
+      const peta = { kosong: "0", nol: "0", satu: "1", dua: "2", tiga: "3", empat: "4", lima: "5", enam: "6", tujuh: "7", delapan: "8", sembilan: "9" };
+      let out = str.toLowerCase();
+      for (const k in peta) {
+        out = out.replace(new RegExp("\\b" + k + "\\b", "g"), peta[k]);
+      }
+      out = out.replace(/[^0-9]/g, "");
+      if (out.startsWith("628")) out = "0" + out.slice(2);
+      return out;
+    }
+
+    function dikteKolom(targetId, hanyaAngka, btnEl) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { tampilStatus("Browser tidak mendukung fitur suara.", false); return; }
+
+      if (sedangRekam && recAktif) {
+        sedangRekam = false;
+        try { recAktif.stop(); } catch (e) {}
+        const mainBtn = document.getElementById("btnVoice");
+        if (mainBtn) { mainBtn.classList.remove("listening"); mainBtn.textContent = "🎤 Tekan & Bicara Transaksi"; }
+      }
+
+      if (recKolom) {
+        try { recKolom.stop(); } catch (e) {}
+        recKolom = null;
+        if (btnKolomAktif) { btnKolomAktif.textContent = "🎤"; btnKolomAktif.style.background = ""; btnKolomAktif.style.color = ""; }
+        tampilStatus("Dikte kolom selesai.", true);
+        return;
+      }
+
       const rec = new SR();
       rec.lang = "id-ID";
-      rec.interimResults = false;
-      tampilStatus("🎙️ Silakan ucapkan koreksi untuk kolom tersebut...", true);
+      rec.continuous = true;
+      rec.interimResults = true;
+      recKolom = rec;
+      btnKolomAktif = btnEl || event.currentTarget;
+      if (btnKolomAktif) { btnKolomAktif.textContent = "⏹️"; btnKolomAktif.style.background = "#16a34a"; btnKolomAktif.style.color = "#fff"; }
+
+      let hasilFinal = "";
+      tampilStatus("🎙️ Sebutkan isi kolom, lalu klik ⏹️ jika sudah selesai...", true);
+
       rec.onresult = (ev) => {
-        let teks = ev.results[0][0].transcript.trim();
-        if (hanyaAngka) {
-          teks = teks.replace(/[^0-9]/g, "");
-          if (teks.startsWith("628")) teks = "0" + teks.slice(2);
+        let sementara = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) hasilFinal += t + " ";
+          else sementara += t;
         }
+        const gabungan = (hasilFinal + sementara).trim();
         const el = document.getElementById(targetId);
-        el.value = teks;
+        el.value = hanyaAngka ? konversiKataAngka(gabungan) : gabungan;
         if (targetId === "revKonsumen") autoIsiWA("Konsumen");
         if (targetId === "revDriver") autoIsiWA("Driver");
-        tampilStatus("Kolom berhasil diperbarui lewat suara!", true);
       };
-      rec.onerror = () => tampilStatus("Gagal menangkap suara koreksi, coba ulangi.", false);
+
+      rec.onerror = () => {
+        recKolom = null;
+        if (btnKolomAktif) { btnKolomAktif.textContent = "🎤"; btnKolomAktif.style.background = ""; btnKolomAktif.style.color = ""; }
+        tampilStatus("Mikrofon tidak menangkap suara, coba ulangi.", false);
+      };
+
+      rec.onend = () => {
+        if (recKolom === rec) {
+          try { rec.start(); } catch (e) {}
+        }
+      };
+
       rec.start();
     }
+
 
     function rapatkanNomorHP(str) {
       return str.replace(/((?:08|\+628|628)(?:[\s-]?\d){7,12})/g, m => m.replace(/[\s-]/g, ""));
