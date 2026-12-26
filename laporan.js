@@ -113,30 +113,66 @@ function hitungLaporan() {
   </table>`;
 }
 
-function ubahStokManual(id, nama, satuan, stokLama) {
-  const val = prompt(`Update Sisa Stok ${nama} (${satuan}):`, stokLama);
+async function muatDataLengkapDariSheet() {
+  const urlGas = localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
+  if (!urlGas) return;
+  try {
+    const res = await fetch(urlGas);
+    const json = await res.json();
+    if (Array.isArray(json.bahan) && json.bahan.length > 0) {
+      const mapped = json.bahan.map(r => ({
+        kode: String(r.Kode_Bahan || ""), nama: String(r.Nama_Bahan || ""), satuan: String(r.Satuan || ""),
+        awal: Number(r.Stok_Awal) || 0, masuk: Number(r.Stok_Masuk) || 0,
+        terpakai: Number(r.Stok_Terpakai) || 0, sisa: Number(r.Sisa_Stok) || 0, harga: Number(r.Harga_Beli_Satuan) || 0
+      }));
+      localStorage.setItem("sirgayo_bahan_baku", JSON.stringify(mapped));
+    }
+    if (Array.isArray(json.direktori) && json.direktori.length > 0) {
+      const crm = json.direktori.map(d => ({
+        tipe: d.Tipe || "Konsumen", nama: d.Nama || "", wa: String(d.No_WA || "").replace(/\D/g, ""),
+        riwayat: "", waktu: d.Terakhir_Aktif || "-", orderKe: Number(d.Total_Transaksi) || 1
+      }));
+      localStorage.setItem("sirgayo_crm", JSON.stringify(crm));
+      renderCrm();
+    }
+    renderStokDanBom();
+  } catch (e) {}
+}
+
+function ubahStokManual(kode, nama, satuan, sisaLama) {
+  const val = prompt(`Update Sisa Stok ${nama} (${satuan}):`, sisaLama);
   if (val === null) return;
   const baru = Number(val);
   if (isNaN(baru) || baru < 0) return alert("Angka tidak valid.");
-  if (typeof window.resetOrUpdateStok === "function") window.resetOrUpdateStok(id, baru);
-  if (typeof window.catatLogStok === "function") window.catatLogStok(nama, "OPNAME", baru, satuan, baru);
+  const list = JSON.parse(localStorage.getItem("sirgayo_bahan_baku") || "[]");
+  const item = list.find(x => x.kode === kode);
+  if (item) {
+    item.sisa = baru;
+    localStorage.setItem("sirgayo_bahan_baku", JSON.stringify(list));
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const waktu = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    const logs = JSON.parse(localStorage.getItem("sirgayo_log_stok") || "[]");
+    logs.unshift({ waktu, bahan: nama, tipe: "UPDATE", jumlah: baru, satuan, sisa: baru });
+    localStorage.setItem("sirgayo_log_stok", JSON.stringify(logs.slice(0, 100)));
+  }
   renderStokDanBom();
 }
 
 function renderStokDanBom() {
-  const stokList = typeof window.ambilStokBahan === "function" ? window.ambilStokBahan() : [];
-  const fStok = entitasAktif === "ALL" ? stokList : stokList.filter(s => s.unit === entitasAktif);
+  const list = JSON.parse(localStorage.getItem("sirgayo_bahan_baku") || "[]");
   const logs = JSON.parse(localStorage.getItem("sirgayo_log_stok") || "[]");
+  const fList = entitasAktif === "ALL" ? list : list.filter(x => {
+    if (entitasAktif === "SirGayo Marinasi") return x.kode.startsWith("MR-") || x.kode === "AIR-GLN";
+    if (entitasAktif === "Deplafon") return x.kode.startsWith("PF-");
+    if (entitasAktif === "SirGayo Coffee") return x.kode.startsWith("KP-") || x.kode === "AIR-GLN";
+    return true;
+  });
 
-  const barisStok = fStok.map(s => {
-    const kritis = s.stok <= s.buffer;
-    const warna = kritis ? "color:#dc2626;font-weight:700" : "color:#15803d;font-weight:600";
-    return `<tr>
-      <td><b>${s.nama}</b><br><span style="font-size:10px;color:#64748b">${s.unit} • Buffer: ${s.buffer} ${s.satuan}</span></td>
-      <td class="num" style="${warna}">${s.stok} ${s.satuan} ${kritis ? "🚨" : ""}</td>
-      <td class="num"><button onclick="ubahStokManual('${s.id}','${s.nama}','${s.satuan}',${s.stok})" style="padding:3px 7px;font-size:11px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;cursor:pointer;">Edit</button></td>
-    </tr>`;
-  }).join("");
+  const barisStok = fList.map(s => `<tr>
+    <td><b>${s.nama}</b><br><span style="font-size:10px;color:#64748b">${s.kode} • Awal: ${s.awal} | Masuk: ${s.masuk} | Pakai: ${s.terpakai}</span></td>
+    <td class="num" style="font-weight:700;color:${s.sisa <= 0 ? '#dc2626' : '#15803d'}">${s.sisa} ${s.satuan}</td>
+    <td class="num"><button onclick="ubahStokManual('${s.kode}','${s.nama}','${s.satuan}',${s.sisa})" style="padding:3px 7px;font-size:11px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;cursor:pointer;">Edit</button></td>
+  </tr>`).join("");
 
   const barisLog = logs.slice(0, 15).map(l => `<tr>
     <td style="font-size:10px;color:#475569">${l.waktu}</td>
@@ -144,15 +180,14 @@ function renderStokDanBom() {
     <td class="num">Sisa: <b>${l.sisa}</b></td>
   </tr>`).join("");
 
-  document.getElementById("boxStok").innerHTML = (fStok.length ? `<table><tr><th>Bahan Baku</th><th class="num">Sisa Stok</th><th class="num">Aksi</th></tr>${barisStok}</table>` : "<p style='font-size:12px;color:#64748b'>Tidak ada item stok untuk entitas ini.</p>") +
+  document.getElementById("boxStok").innerHTML = (fList.length ? `<table><tr><th>Bahan Baku (Google Sheets)</th><th class="num">Sisa Stok</th><th class="num">Aksi</th></tr>${barisStok}</table>` : "<p style='font-size:12px;color:#64748b'>Menarik data dari Sheet Bahan_Baku...</p>") +
     `<h3 style="font-size:12px;margin:14px 0 6px;color:#1e3a8a">⏱️ Log Mutasi Stok (Tanggal & Waktu Detik)</h3>` +
     (barisLog ? `<table><tr><th>Waktu (Detik)</th><th>Keterangan Mutasi</th><th class="num">Saldo</th></tr>${barisLog}</table>` : "<p style='font-size:11px;color:#64748b'>Belum ada riwayat perubahan stok.</p>");
 
   const daftarBom = entitasAktif === "ALL" ? MASTER_BOM_DEFAULT : MASTER_BOM_DEFAULT.filter(b => b.unit === entitasAktif);
   const barisBom = daftarBom.map(b => `<tr><td><b>${b.kode}</b><br><span style="color:#64748b;font-size:11px">${b.unit}</span></td><td>${b.nama}</td><td class="num">${rp(b.hpp)}</td><td class="num">${rp(b.jual)}</td></tr>`).join("");
-  document.getElementById("boxBom").innerHTML = daftarBom.length ? `<table><tr><th>Kode</th><th>Produk</th><th class="num">HPP</th><th class="num">Harga Jual</th></tr>${barisBom}</table>` : "<p style='font-size:12px;color:#64748b'>Belum ada Master BOM.</p>";
+  document.getElementById("boxBom").innerHTML = daftarBom.length ? `<table><tr><th>Kode</th><th>Produk</th><th class="num">HPP</th><th class="num">Harga Jual</th></tr>${barisBom}</table>` : "";
 }
-
 function tambahCrm() {
   const tipe = document.getElementById("crmTipe").value;
   const nama = document.getElementById("crmNama").value.trim();
@@ -172,7 +207,8 @@ function tambahCrm() {
 function renderCrm() {
   const list = JSON.parse(localStorage.getItem("sirgayo_crm") || "[]");
   if (!list.length) { document.getElementById("boxCrm").innerHTML = "<p style='font-size:12px;color:#64748b'>Belum ada data konsumen atau kurir.</p>"; return; }
-  const baris = list.map(c => `<tr><td><b>${c.nama}</b> (${c.tipe === "Konsumen" ? "Order ke-" + c.orderKe : "Kurir"})<br><span style="font-size:11px;color:#475569">${c.riwayat || "-"} • ${c.waktu}</span></td><td class="num"><a href="${"https:" + "https://wa.me" + c.wa}" target="_blank" class="btn-wa">Chat WA</a></td></tr>`).join("");
+  const linkPrefix = "https:" + "https://wa.me";
+  const baris = list.map(c => `<tr><td><b>${c.nama}</b> (${c.tipe === "Konsumen" ? "Order ke-" + c.orderKe : "Kurir"})<br><span style="font-size:11px;color:#475569">${c.riwayat || "-"} • ${c.waktu}</span></td><td class="num"><a href="${linkPrefix + c.wa}" target="_blank" class="btn-wa">Chat WA</a></td></tr>`).join("");
   document.getElementById("boxCrm").innerHTML = `<table><tr><th>Nama & Riwayat</th><th class="num">Aksi</th></tr>${baris}</table>`;
 }
 
@@ -190,4 +226,4 @@ document.querySelectorAll(".tabs .tab").forEach(btn => {
   };
 });
 
-hitungLaporan(); renderStokDanBom(); renderCrm();
+hitungLaporan(); renderStokDanBom(); renderCrm(); muatDataLengkapDariSheet();
