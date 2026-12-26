@@ -358,29 +358,61 @@
       return str.replace(/((?:08|\+628|628)(?:[\s-]?\d){7,12})/g, m => m.replace(/[\s-]/g, ""));
     }
 
+        let recAktif = null;
+    let sedangRekam = false;
+    let teksTerkumpul = "";
+
     function mulaiSuara() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { tampilStatus("Browser tidak mendukung fitur suara.", false); return; }
-      const rec = new SR();
-      rec.lang = "id-ID";
-      rec.interimResults = false;
       const btn = document.getElementById("btnVoice");
+
+      if (sedangRekam && recAktif) {
+        sedangRekam = false;
+        recAktif.stop();
+        btn.classList.remove("listening");
+        btn.textContent = "🎤 Tekan & Bicara Transaksi";
+        tampilStatus("Rekaman selesai. Silakan cek teks lalu klik Proses ke Panel Koreksi.", true);
+        return;
+      }
+
+      recAktif = new SR();
+      recAktif.lang = "id-ID";
+      recAktif.continuous = true;
+      recAktif.interimResults = true;
+      teksTerkumpul = document.getElementById("inpPintar").value.trim();
+      if (teksTerkumpul) teksTerkumpul += " ";
+
+      sedangRekam = true;
       btn.classList.add("listening");
-      btn.textContent = "🎙️ Mendengarkan... Silakan bicara";
-      rec.onresult = (ev) => {
-        const hasil = ev.results[0][0].transcript;
-        document.getElementById("inpPintar").value = hasil;
-        document.getElementById("revMentah").value = hasil;
-        document.getElementById("boxTranskrip").style.display = "block";
-        uraiKalimatKePanel(hasil);
-        tampilStatus("Suara tertangkap! Silakan cek di Panel Koreksi.", true);
+      btn.textContent = "⏹️ Sedang Mendengar... Klik Jika Sudah Selesai Bicara";
+
+      recAktif.onresult = (ev) => {
+        let sementara = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const pot = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) {
+            teksTerkumpul += pot + " ";
+          } else {
+            sementara += pot;
+          }
+        }
+        document.getElementById("inpPintar").value = (teksTerkumpul + sementara).trim();
       };
-      rec.onerror = () => tampilStatus("Gagal menangkap suara, coba ulangi.", false);
-      rec.onend = () => {
+
+      recAktif.onerror = () => {
+        sedangRekam = false;
         btn.classList.remove("listening");
         btn.textContent = "🎤 Tekan & Bicara Transaksi";
       };
-      rec.start();
+
+      recAktif.onend = () => {
+        if (sedangRekam) {
+          try { recAktif.start(); } catch (e) {}
+        }
+      };
+
+      recAktif.start();
     }
 
     function prosesTeksKePratinjau() {
