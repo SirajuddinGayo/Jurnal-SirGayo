@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Laporan & Master BOM - SirGayo</title>
+  <title>Laporan Keuangan Standar & BOM - SirGayo</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f1f5f9;color:#0f172a;padding-bottom:40px}
     .hdr{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
@@ -12,7 +12,7 @@
     .bar-filter{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#fff;border-bottom:1px solid #e2e8f0}
     .pil{padding:6px 12px;border-radius:99px;border:1px solid #cbd5e1;background:#f8fafc;font-size:12px;white-space:nowrap;cursor:pointer}
     .pil.aktif{background:#1e3a8a;color:#fff;border-color:#1e3a8a;font-weight:600}
-    .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 12px;background:#e2e8f0}
+    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 12px;background:#e2e8f0}
     .tab{padding:8px 4px;border:none;border-radius:8px;background:transparent;font-size:11px;font-weight:600;color:#475569;cursor:pointer}
     .tab.aktif{background:#fff;color:#1e3a8a;box-shadow:0 1px 3px rgba(0,0,0,.1)}
     .konten{padding:12px;max-width:720px;margin:0 auto}
@@ -31,7 +31,7 @@
 </head>
 <body>
   <div class="hdr">
-    <h1>📊 Laporan & Master SirGayo</h1>
+    <h1>📊 Laporan Keuangan & BOM</h1>
     <a href="index.html" class="btn-back">⬅️ Jurnal</a>
   </div>
   <div class="bar-filter" id="filterEntitas">
@@ -43,18 +43,14 @@
     <button class="pil" data-ent="DBA">DBA</button>
   </div>
   <div class="tabs">
-    <button class="tab aktif" data-tab="lr">Laba Rugi</button>
-    <button class="tab" data-tab="neraca">Neraca</button>
+    <button class="tab aktif" data-tab="keu">Laporan Keuangan</button>
     <button class="tab" data-tab="bom">Stok & BOM</button>
     <button class="tab" data-tab="crm">Konsumen/Kurir</button>
   </div>
   <div class="konten">
-    <div id="sec-lr" class="seksi">
-      <div class="kartu"><h2>Laporan Laba Rugi & Arus Kas (SAK EMKM)</h2><div id="boxLabaRugi"></div></div>
-    </div>
-    <div id="sec-neraca" class="seksi hidden">
+    <div id="sec-keu" class="seksi">
       <div class="kartu">
-        <h2>Saldo Awal & Modal Disetor</h2>
+        <h2>Pengaturan Saldo Awal Neraca</h2>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <input id="inKasAwal" type="number" class="inp" placeholder="Kas/Bank Awal (Rp)">
           <input id="inAsetTetap" type="number" class="inp" placeholder="Nilai Aset Tetap (Rp)">
@@ -62,9 +58,13 @@
           <button class="btn" onclick="simpanSaldoAwal()">💾 Simpan Saldo Awal</button>
         </div>
       </div>
-      <div class="kartu"><h2>Neraca (Posisi Keuangan)</h2><div id="boxNeraca"></div></div>
+      <div class="kartu"><h2>1. Neraca (Laporan Posisi Keuangan)</h2><div id="boxNeraca"></div></div>
+      <div class="kartu"><h2>2. Laporan Laba Rugi</h2><div id="boxLabaRugi"></div></div>
+      <div class="kartu"><h2>3. Laporan Perubahan Ekuitas</h2><div id="boxEkuitas"></div></div>
+      <div class="kartu"><h2>4. Laporan Arus Kas</h2><div id="boxArusKas"></div></div>
     </div>
     <div id="sec-bom" class="seksi hidden">
+      <div class="kartu"><h2>Kartu Stok Bahan Baku (Otomatis via BOM)</h2><div id="boxStok"></div></div>
       <div class="kartu"><h2>Master BOM & HPP (Coffee, Marinasi, Deplafon)</h2><div id="boxBom"></div></div>
     </div>
     <div id="sec-crm" class="seksi hidden">
