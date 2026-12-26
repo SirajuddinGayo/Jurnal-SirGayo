@@ -1,1 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>Jurnal Harian SirGayo</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root { --primary: #1e3a8a; --accent: #f59e0b; --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --ok: #15803d; --err: #b91c1c; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent); background: #fff; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .brand small { display: block; font-size: 11px; color: #cbd5e1; }
+    .btn-icon { background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 8px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .container { max-width: 540px; margin: 0 auto; padding: 12px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .row { margin-bottom: 10px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1.4fr 0.6fr 1fr; gap: 8px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-voice { background: #dc2626; color: #fff; }
+    .btn-voice.listening { background: #16a34a; animation: pulse 1.2s infinite; }
+    .btn-warn { background: var(--accent); color: #0f172a; }
+    .btn-outline { background: #e2e8f0; color: var(--text); }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+    .review-box { border: 2px solid var(--accent); background: #fffbeb; }
+    .review-title { font-size: 14px; font-weight: 800; color: #92400e; margin: 0 0 8px 0; display: flex; justify-content: space-between; }
+    .bom-preview { background: #fef3c7; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #78350f; margin-top: 6px; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .badge-in { background: #dcfce7; color: var(--ok); }
+    .badge-out { background: #fee2e2; color: var(--err); }
+    .tx-item { border-bottom: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .tx-item:last-child { border-bottom: none; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 50; align-items: center; justify-content: center; padding: 14px; }
+    .modal.open { display: flex; }
+    .modal-body { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; }
+    .status-bar { font-size: 12px; padding: 6px 10px; border-radius: 8px; margin-bottom: 10px; display: none; }
+    .status-ok { background: #dcfce7; color: var(--ok); display: block; }
+    .status-err { background: #fee2e2; color: var(--err); display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img id="appLogo" alt="Logo" />
+      <div>
+        <h1>Jurnal Harian SirGayo</h1>
+        <small id="syncBadge">Mode Pribadi • Siap</small>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn-icon" onclick="tarikMasterData()" title="Sinkron Resep & WA">↻ Resep</button>
+      <button class="btn-icon" onclick="bukaPengaturan()">⚙️</button>
+    </div>
+  </header>
 
+  <div class="container">
+    <div id="statusBar" class="status-bar"></div>
+
+    <div class="card">
+      <div class="grid-2 row">
+        <div>
+          <label>1. Tanggal</label>
+          <input type="date" id="inpTanggal" />
+        </div>
+        <div>
+          <label>2. Unit Usaha</label>
+          <select id="inpEntitas" onchange="cekSubProyek()">
+            <option value="Pribadi">Pribadi</option>
+            <option value="SirGayo Coffee">SirGayo Coffee</option>
+            <option value="SirGayo Marinasi">SirGayo Marinasi</option>
+            <option value="Deplafon">Deplafon</option>
+            <option value="DBA">DBA</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" id="boxSubProyek" style="display:none;">
+        <label>Sub-Proyek / Lokasi Kerja (Opsional)</label>
+        <input type="text" id="inpSubProyek" placeholder="Contoh: Proyek Rumah Pak Budi 24 m2" />
+      </div>
+
+      <div class="row">
+        <label>3. Suara Pintar (Otomatis masuk ke Panel Koreksi)</label>
+        <button type="button" id="btnVoice" class="btn btn-voice" onclick="mulaiSuara()">🎤 Tekan & Bicara Transaksi</button>
+      </div>
+
+      <div class="row">
+        <label>4. Ketik Pintar (Contoh: Terjual 5 Nila Marinasi 175rb dibeli Budi 0812xxx diantar Andi 0852xxx)</label>
+        <textarea id="inpPintar" rows="2" placeholder="Ketik transaksi lengkap di sini lalu klik Proses ke Pratinjau..."></textarea>
+        <button type="button" class="btn btn-warn" style="margin-top:6px;" onclick="prosesTeksKePratinjau()">🔍 Proses ke Panel Koreksi</button>
+      </div>
+    </div>
+
+    <div class="card review-box" id="panelKoreksi">
+      <div class="review-title">
+        <span>✍️ PANEL KOREKSI & KONFIRMASI</span>
+        <span style="font-size:11px;font-weight:600;">Cek sebelum simpan</span>
+      </div>
+
+      <div class="row" id="boxTranskrip" style="display:none;">
+        <label>Teks Terdengar / Mentah (Bisa diedit lalu klik Ulangi Deteksi)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="revMentah" />
+          <button type="button" class="btn-outline" style="border:none;border-radius:8px;padding:0 10px;font-weight:700;cursor:pointer;" onclick="deteksiUlangDariMentah()">Ulangi</button>
+        </div>
+      </div>
+
+      <div class="grid-2 row">
+        <div>
+          <label>Jenis Transaksi</label>
+          <select id="revJenis" onchange="updateKategoriOpsi()">
+            <option value="Pemasukan">Pemasukan (+)</option>
+            <option value="Pengeluaran">Pengeluaran (-)</option>
+            <option value="Transfer">Transfer / Mutasi</option>
+          </select>
+        </div>
+        <div>
+          <label>Kategori Akuntansi</label>
+          <select id="revKategori"></select>
+        </div>
+      </div>
+
+      <div class="grid-3 row">
+        <div>
+          <label>Produk BOM (Opsional)</label>
+          <select id="revProduk" onchange="hitungPreviewBOM()">
+            <option value="">-- Non-BOM / Umum --</option>
+          </select>
+        </div>
+        <div>
+          <label>Qty</label>
+          <input type="number" id="revQty" value="1" min="0" step="0.1" oninput="hitungPreviewBOM()" />
+        </div>
+        <div>
+          <label>Nominal (Rp)</label>
+          <input type="number" id="revNominal" placeholder="0" />
+        </div>
+      </div>
+
+      <div class="row">
+        <label>Keterangan Jurnal (Tercatat di Sheet1)</label>
+        <input type="text" id="revKeterangan" placeholder="Uraian transaksi..." />
+        <div id="bomPreviewBox" class="bom-preview" style="display:none;"></div>
+      </div>
+
+      <div class="grid-2 row">
+        <div>
+          <label>Nama Konsumen / Pembeli</label>
+          <input type="text" id="revKonsumen" list="listKonsumen" placeholder="Nama pembeli" oninput="autoIsiWA('Konsumen')" />
+          <datalist id="listKonsumen"></datalist>
+        </div>
+        <div>
+          <label>No. WA Konsumen</label>
+          <input type="tel" id="revWaKonsumen" placeholder="0812..." />
+        </div>
+      </div>
+
+      <div class="grid-2 row">
+        <div>
+          <label>Nama Driver / Kurir</label>
+          <input type="text" id="revDriver" list="listDriver" placeholder="Nama driver" oninput="autoIsiWA('Driver')" />
+          <datalist id="listDriver"></datalist>
+        </div>
+        <div>
+          <label>No. WA Driver</label>
+          <input type="tel" id="revWaDriver" placeholder="0852..." />
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:8px;">
+        <button type="button" class="btn btn-outline" onclick="resetForm()">Batal / Reset</button>
+        <button type="button" class="btn btn-primary" onclick="konfirmasiSimpan()">✅ Konfirmasi & Simpan</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px;">📋 Riwayat Hari Ini (<span id="jmlTx">0</span>)</strong>
+        <button type="button" class="btn-outline" style="border:none;border-radius:6px;padding:5px 9px;font-size:12px;font-weight:600;cursor:pointer;" onclick="eksporCSV()">📥 CSV</button>
+      </div>
+      <div id="listRiwayat" style="font-size:13px;color:var(--muted);">Belum ada transaksi hari ini.</div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalSetting">
+    <div class="modal-body">
+      <h3 style="margin-top:0;color:var(--primary);">⚙️ Pengaturan Database Pribadi</h3>
+      <div class="row">
+        <label>URL Google Apps Script Web App (`KasTerpadu_DB`)</label>
+        <input type="text" id="cfgUrl" placeholder="Tempel URL Web App deployment di sini..." />
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-primary" onclick="simpanPengaturan()">Simpan & Tarik Data Resep</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-outline" onclick="tutupPengaturan()">Tutup</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const KAT_IN = ["Penjualan Produk", "Penjualan Online", "Pendapatan Jasa / Proyek", "Modal Masuk", "Piutang Diterima", "Pemasukan Lainnya"];
+    const KAT_OUT = ["Pembelian Bahan Baku", "Kemasan & Ongkir", "Upah & Tenaga Kerja", "Sewa Alat & Operasional", "Listrik, Air & Internet", "Iklan & Komisi Lokapasar", "Peralatan & Aset", "Pengeluaran Pribadi", "Pengeluaran Lainnya"];
+    const KAT_TRF = ["Setor Tunai ke Bank", "Tarik Tunai dari Bank", "Pindah Dana Antar Unit"];
+
+    let dbTx = JSON.parse(localStorage.getItem("sg_pribadi_tx") || "[]");
+    let masterResep = JSON.parse(localStorage.getItem("sg_pribadi_resep") || "[]");
+    let masterDir = JSON.parse(localStorage.getItem("sg_pribadi_dir") || "[]");
+    let gasUrl = localStorage.getItem("sg_pribadi_url") || "";
+
+    function buatLogo() {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#1e3a8a"; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 42px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("SG", 64, 66);
+      document.getElementById("appLogo").src = c.toDataURL("image/png");
+    }
+
+    function initApp() {
+      buatLogo();
+      document.getElementById("inpTanggal").value = new Date().toISOString().slice(0, 10);
+      updateKategoriOpsi();
+      isiDropdownProduk();
+      isiDatalistDirektori();
+      renderRiwayat();
+      if (gasUrl && masterResep.length === 0) tarikMasterData();
+    }
+
+    function tampilStatus(msg, ok) {
+      const el = document.getElementById("statusBar");
+      el.textContent = msg;
+      el.className = "status-bar " + (ok ? "status-ok" : "status-err");
+      setTimeout(() => { el.className = "status-bar"; }, 4500);
+    }
+
+    function cekSubProyek() {
+      const ent = document.getElementById("inpEntitas").value;
+      document.getElementById("boxSubProyek").style.display = (ent === "Deplafon" || ent === "DBA") ? "block" : "none";
+    }
+
+    function updateKategoriOpsi() {
+      const j = document.getElementById("revJenis").value;
+      const sel = document.getElementById("revKategori");
+      const list = j === "Pemasukan" ? KAT_IN : (j === "Pengeluaran" ? KAT_OUT : KAT_TRF);
+      sel.innerHTML = list.map(k => `<option value="${k}">${k}</option>`).join("");
+    }
+
+    function isiDropdownProduk() {
+      const sel = document.getElementById("revProduk");
+      const unik = [...new Set(masterResep.map(r => r.Nama_Produk).filter(Boolean))];
+      sel.innerHTML = `<option value="">-- Non-BOM / Umum --</option>` + unik.map(p => `<option value="${p}">${p}</option>`).join("");
+    }
+
+    function isiDatalistDirektori() {
+      const dlK = document.getElementById("listKonsumen");
+      const dlD = document.getElementById("listDriver");
+      dlK.innerHTML = masterDir.filter(d => d.Tipe === "Konsumen").map(d => `<option value="${d.Nama}">`).join("");
+      dlD.innerHTML = masterDir.filter(d => d.Tipe === "Driver").map(d => `<option value="${d.Nama}">`).join("");
+    }
+
+    function autoIsiWA(tipe) {
+      const nama = document.getElementById(tipe === "Konsumen" ? "revKonsumen" : "revDriver").value.trim().toLowerCase();
+      if (!nama) return;
+      const hit = masterDir.find(d => d.Tipe === tipe && String(d.Nama).toLowerCase() === nama);
+      if (hit && hit.No_WA) {
+        let wa = String(hit.No_WA);
+        if (wa.startsWith("62")) wa = "0" + wa.slice(2);
+        document.getElementById(tipe === "Konsumen" ? "revWaKonsumen" : "revWaDriver").value = wa;
+      }
+    }
+
+    function hitungPreviewBOM() {
+      const prod = document.getElementById("revProduk").value;
+      const qty = parseFloat(document.getElementById("revQty").value) || 0;
+      const box = document.getElementById("bomPreviewBox");
+      if (!prod || qty <= 0) { box.style.display = "none"; return; }
+      const itemResep = masterResep.filter(r => r.Nama_Produk === prod);
+      if (itemResep.length === 0) { box.style.display = "none"; return; }
+      const rincian = itemResep.map(r => `${r.Nama_Bahan}: -${(Number(r.Takaran_Per_Unit) * qty).toLocaleString("id-ID")} ${r.Satuan}`).join(" • ");
+      box.innerHTML = `<strong>Estimasi Potong Stok (${qty} ${prod}):</strong><br>${rincian}`;
+      box.style.display = "block";
+      const nomEl = document.getElementById("revNominal");
+      if ((!nomEl.value || Number(nomEl.value) === 0) && itemResep[0].Harga_Jual_Acuan) {
+        nomEl.value = Math.round(Number(itemResep[0].Harga_Jual_Acuan) * qty);
+      }
+    }
+
+    function normalisasiTeksSuara(raw) {
+      return raw
+        .replace(/nila mari nasi/gi, "Nila Marinasi")
+        .replace(/lele mari nasi/gi, "Lele Marinasi")
+        .replace(/de plafon/gi, "Deplafon")
+        .replace(/sir gayo/gi, "SirGayo");
+    }
+
+    function mulaiSuara() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { tampilStatus("Browser tidak mendukung fitur suara.", false); return; }
+      const rec = new SR();
+      rec.lang = "id-ID";
+      rec.interimResults = false;
+      const btn = document.getElementById("btnVoice");
+      btn.classList.add("listening");
+      btn.textContent = "🎙️ Mendengarkan... Silakan bicara";
+      rec.onresult = (ev) => {
+        const hasil = normalisasiTeksSuara(ev.results[0][0].transcript);
+        document.getElementById("inpPintar").value = hasil;
+        document.getElementById("revMentah").value = hasil;
+        document.getElementById("boxTranskrip").style.display = "block";
+        uraiKalimatKePanel(hasil);
+        tampilStatus("Suara tertangkap! Silakan periksa & koreksi di Panel Konfirmasi.", true);
+      };
+      rec.onerror = () => tampilStatus("Gagal menangkap suara, coba ulangi.", false);
+      rec.onend = () => {
+        btn.classList.remove("listening");
+        btn.textContent = "🎤 Tekan & Bicara Transaksi";
+      };
+      rec.start();
+    }
+
+    function prosesTeksKePratinjau() {
+      const teks = normalisasiTeksSuara(document.getElementById("inpPintar").value.trim());
+      if (!teks) { tampilStatus("Ketik atau ucapkan transaksi dulu.", false); return; }
+      document.getElementById("revMentah").value = teks;
+      document.getElementById("boxTranskrip").style.display = "block";
+      uraiKalimatKePanel(teks);
+    }
+
+    function deteksiUlangDariMentah() {
+      const teks = normalisasiTeksSuara(document.getElementById("revMentah").value.trim());
+      uraiKalimatKePanel(teks);
+    }
+
+    function uraiKalimatKePanel(teks) {
+      let low = teks.toLowerCase();
+      if (/terjual|jual|pemasukan|masuk|terima|dp|lunas|order/.test(low)) {
+        document.getElementById("revJenis").value = "Pemasukan";
+      } else if (/transfer|setor|tarik/.test(low)) {
+        document.getElementById("revJenis").value = "Transfer";
+      } else {
+        document.getElementById("revJenis").value = "Pengeluaran";
+      }
+      updateKategoriOpsi();
+
+      const mKons = teks.match(/(?:dibeli|pembeli|konsumen)\s+([a-zA-Z\s]{2,25}?)(?:\s+(08\d{7,12}|628\d{7,12}))?(?=\s+(?:diantar|driver|kurir|rp|\d)|$)/i);
+      if (mKons) {
+        document.getElementById("revKonsumen").value = mKons[1].trim();
+        document.getElementById("revWaKonsumen").value = mKons[2] || "";
+        if (!mKons[2]) autoIsiWA("Konsumen");
+      }
+
+      const mDrv = teks.match(/(?:diantar|driver|kurir)\s+([a-zA-Z\s]{2,25}?)(?:\s+(08\d{7,12}|628\d{7,12}))?(?=\s+(?:dibeli|pembeli|konsumen|rp|\d)|$)/i);
+      if (mDrv) {
+        document.getElementById("revDriver").value = mDrv[1].trim();
+        document.getElementById("revWaDriver").value = mDrv[2] || "";
+        if (!mDrv[2]) autoIsiWA("Driver");
+      }
+
+      let bersihNominal = teks.replace(/(?:08|628)\d{7,12}/g, " ");
+      let nominal = 0;
+      const mNom = bersihNominal.match(/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb)/i);
+      if (mNom) {
+        const angka = parseFloat(mNom[1].replace(",", "."));
+        const sat = mNom[2].toLowerCase();
+        nominal = sat.startsWith("j") ? angka * 1000000 : angka * 1000;
+      } else {
+        const allNums = bersihNominal.match(/\b\d{4,9}\b/g);
+        if (allNums) nominal = Number(allNums[allNums.length - 1]);
+      }
+      document.getElementById("revNominal").value = nominal || "";
+
+      const unikProd = [...new Set(masterResep.map(r => r.Nama_Produk).filter(Boolean))].sort((a, b) => b.length - a.length);
+      let ketemuProd = "";
+      for (const p of unikProd) {
+        if (low.includes(p.toLowerCase())) { ketemuProd = p; break; }
+      }
+      document.getElementById("revProduk").value = ketemuProd;
+      if (ketemuProd) {
+        const rQty = new RegExp("(\\d+(?:[.,]\\d+)?)\\s*(?:x|pcs|porsi|paket|bungkus|bks|gelas|cup|m2|kg)?\\s*" + ketemuProd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+        const mQ = low.match(rQty);
+        document.getElementById("revQty").value = mQ ? parseFloat(mQ[1].replace(",", ".")) : 1;
+        hitungPreviewBOM();
+      } else {
+        document.getElementById("revQty").value = 1;
+        document.getElementById("bomPreviewBox").style.display = "none";
+      }
+
+      const sub = document.getElementById("inpSubProyek").value.trim();
+      document.getElementById("revKeterangan").value = sub ? `[${sub}] ${teks}` : teks;
+      document.getElementById("panelKoreksi").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function resetForm() {
+      document.getElementById("inpPintar").value = "";
+      document.getElementById("revMentah").value = "";
+      document.getElementById("boxTranskrip").style.display = "none";
+      document.getElementById("revProduk").value = "";
+      document.getElementById("revQty").value = 1;
+      document.getElementById("revNominal").value = "";
