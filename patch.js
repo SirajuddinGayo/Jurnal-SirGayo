@@ -1,4 +1,4 @@
-/* patch.js - Jembatan Laporan, Pil Kategori SAK EMKM, Koreksi & Hapus */
+/* patch.js - Jembatan Laporan, Pil Kategori SAK EMKM, Koreksi & Hapus (Anti-Freeze) */
 (function () {
   const DAFTAR_AKUN = [
     "Pendapatan Usaha", "Pendapatan Lain-lain", "Harga Pokok Penjualan (HPP)",
@@ -40,7 +40,7 @@
       a.id = "btnKeLaporan";
       a.href = "laporan.html";
       a.textContent = "📊 Laporan";
-      a.style.cssText = "background:#fff;color:#1e3a8a;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;margin-left:auto;";
+      a.style.cssText = "background:#fff;color:#1e3a8a;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;margin-left:8px;";
       hdr.appendChild(a);
     }
     const elMentah = document.getElementById("revMentah");
@@ -133,7 +133,6 @@
     pasangPilKategoriDanLink();
     const el = document.getElementById("revMentah");
     if (el) { el.addEventListener("input", sinkronInput); el.addEventListener("change", sinkronInput); }
-    new MutationObserver(() => { pasangPilKategoriDanLink(); sinkronInput(); pasangTombolRiwayat(); }).observe(document.body, { childList: true, subtree: true });
-    setTimeout(pasangTombolRiwayat, 500);
+    setInterval(pasangTombolRiwayat, 1000);
   });
 })();
