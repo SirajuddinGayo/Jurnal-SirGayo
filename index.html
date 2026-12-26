@@ -70,13 +70,15 @@
 
     <div class="card">
 <div class="row" style="margin-bottom:10px;">
-  <div id="barPilEntitas" style="display:flex;gap:6px;flex-wrap:wrap;">
+   <div id="barPilEntitas" style="display:flex;gap:6px;flex-wrap:wrap;">
+    <button type="button" class="pil-ent aktif" data-ent="Semua" onclick="pilihEntitasCepat('Semua')">Semua Usaha</button>
     <button type="button" class="pil-ent" data-ent="Pribadi" onclick="pilihEntitasCepat('Pribadi')">Pribadi</button>
     <button type="button" class="pil-ent" data-ent="SirGayo Coffee" onclick="pilihEntitasCepat('SirGayo Coffee')">SirGayo Coffee</button>
     <button type="button" class="pil-ent" data-ent="SirGayo Marinasi" onclick="pilihEntitasCepat('SirGayo Marinasi')">SirGayo Marinasi</button>
     <button type="button" class="pil-ent" data-ent="Deplafon" onclick="pilihEntitasCepat('Deplafon')">Deplafon</button>
     <button type="button" class="pil-ent" data-ent="DBA" onclick="pilihEntitasCepat('DBA')">DBA</button>
   </div>
+
   <div id="barPilProyek" style="display:none;margin-top:8px;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
     <label style="font-size:11px;font-weight:700;color:#1e3a8a;display:block;margin-bottom:4px;">Pilih / Ketik Proyek DBA:</label>
     <select id="selProyekCepat" onchange="pilihProyekDariList()" style="width:100%;padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:12px;">
@@ -690,11 +692,11 @@
     }
 
     function renderRiwayat() {
-  const ent = (document.getElementById("inpEntitas") || {}).value || "Pribadi";
+  const ent = window.filterEntitasAtas || "Semua";
   const sub = ((document.getElementById("inpSubProyek") || {}).value || "").trim().toLowerCase();
   const bulan = ((document.getElementById("inpTanggal") || {}).value || "").slice(0, 7);
   const daftar = dbTx.filter(t => {
-    if (t.entitas !== ent) return false;
+    if (ent !== "Semua" && t.entitas !== ent) return false;
     if (bulan && String(t.tanggal || "").slice(0, 7) !== bulan) return false;
     if (ent === "DBA" && sub) {
       const ket = String(t.keterangan || "").toLowerCase();
@@ -715,7 +717,7 @@
     const isMasuk = (t.jenis === "Pemasukan" || t.jenis === "Masuk");
     const cls = isMasuk ? "badge-in" : "badge-out";
     const tanda = isMasuk ? "+" : "-";
-    return `<div class="tx-item"><div><span class="badge ${cls}">${t.jenis}</span> <strong>${t.tanggal}</strong> • ${t.kategori}<br><span style="color:#334155">${t.keterangan || "-"}</span></div><div style="font-weight:800;white-space:nowrap">${tanda}Rp ${Number(t.nominal || 0).toLocaleString("id-ID")}</div></div>`;
+    return `<div class="tx-item"><div><span class="badge ${cls}">${t.jenis}</span> <strong>[${t.entitas}] ${t.tanggal}</strong> • ${t.kategori}<br><span style="color:#334155">${t.keterangan || "-"}</span></div><div style="font-weight:800;white-space:nowrap">${tanda}Rp ${Number(t.nominal || 0).toLocaleString("id-ID")}</div></div>`;
   }).join("");
 }
 
