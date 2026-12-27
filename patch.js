@@ -1,4 +1,4 @@
-/* patch.js - Jembatan Laporan, Pil Kategori SAK EMKM, Koreksi & Hapus (Anti-Freeze) */
+/* patch.js - Jembatan Laporan, Pil Kategori SAK EMKM, Koreksi ke Form Atas & Hapus */
 (function () {
   const DAFTAR_AKUN = [
     "Pendapatan Usaha", "Pendapatan Lain-lain", "Harga Pokok Penjualan (HPP)",
@@ -37,9 +37,7 @@
     const hdr = document.querySelector("header, .header, .hdr");
     if (hdr && !document.getElementById("btnKeLaporan")) {
       const a = document.createElement("a");
-      a.id = "btnKeLaporan";
-      a.href = "laporan.html";
-      a.textContent = "📊 Laporan";
+      a.id = "btnKeLaporan"; a.href = "laporan.html"; a.textContent = "📊 Laporan";
       a.style.cssText = "background:#fff;color:#1e3a8a;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;margin-left:8px;";
       hdr.appendChild(a);
     }
@@ -69,16 +67,41 @@
     const pil = document.getElementById("btnPilKat");
     if (pil) pil.textContent = `🏷️ ${kategoriTerpilih} ▾`;
   }
-
   function cariPaket() {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
+      if (k && k.startsWith("sirgayo_")) continue;
       try {
         const d = JSON.parse(localStorage.getItem(k));
         if (Array.isArray(d) && d.length > 0 && (d[0].nominal !== undefined || d[0].Nominal !== undefined)) return { kunci: k, daftar: d };
       } catch (e) {}
     }
     return null;
+  }
+
+  function muatKeFormAtas(item) {
+    const isi = (ids, val) => {
+      for (const id of ids) { const el = document.getElementById(id); if (el) { el.value = val ?? ""; el.dispatchEvent(new Event("change", { bubbles: true })); break; } }
+    };
+    const ent = item.entitas || item.Entitas || "";
+    document.querySelectorAll("button, .pil, [data-ent]").forEach(b => { if ((b.textContent || "").trim() === ent) b.click(); });
+    isi(["revTanggal", "inTanggal", "tgl", "tanggal"], item.tanggal || item.Tanggal || "");
+    isi(["revJenis", "inJenis", "jenis"], item.jenis || item.Jenis || "Pemasukan");
+    isi(["revKategori", "inKategori", "kategori"], item.kategori || item.Kategori || "");
+    isi(["revMentah", "revKet", "inKeterangan", "keterangan"], item.keterangan || item.Keterangan || "");
+    isi(["revNominal", "inNominal", "nominal"], item.nominal || item.Nominal || 0);
+    isi(["revKonsumen", "inKonsumen", "konsumen"], item.konsumen || item.Konsumen || "");
+    isi(["revWaKonsumen", "inWaKonsumen", "wa_konsumen"], item.wa_konsumen || item.WA_Konsumen || "");
+    isi(["revDriver", "inDriver", "driver"], item.driver || item.Driver || "");
+    isi(["revWaDriver", "inWaDriver", "wa_driver"], item.wa_driver || item.WA_Driver || "");
+    if (item.kategori || item.Kategori) {
+      kategoriTerpilih = item.kategori || item.Kategori;
+      const pil = document.getElementById("btnPilKat");
+      if (pil) pil.textContent = `🏷️ ${kategoriTerpilih} ▾`;
+    }
+    const targetScroll = document.getElementById("revMentah") || document.body;
+    targetScroll.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (targetScroll.focus) targetScroll.focus();
   }
 
   window.aksiRiwayat = function (teksKartu, mode) {
@@ -96,16 +119,9 @@
       paket.daftar.splice(idx, 1);
       if (urlGas && idTx) fetch(urlGas, { method: "POST", body: JSON.stringify({ action: "delete", id: idTx }) }).catch(() => {});
     } else {
-      const ketBaru = prompt("Koreksi Keterangan:", item.keterangan || item.Keterangan || "");
-      if (ketBaru === null) return;
-      const nomBaru = parseInt(String(prompt("Koreksi Nominal:", item.nominal || item.Nominal || 0)).replace(/\D/g, ""), 10);
-      if (!nomBaru) return alert("Nominal tidak valid.");
-      if ("keterangan" in item) item.keterangan = ketBaru.trim();
-      if ("Keterangan" in item) item.Keterangan = ketBaru.trim();
-      if ("nominal" in item) item.nominal = nomBaru;
-      if ("Nominal" in item) item.Nominal = nomBaru;
-      item.kategori = kategoriTerpilih;
-      if (urlGas && idTx) fetch(urlGas, { method: "POST", body: JSON.stringify({ action: "update", id: idTx, keterangan: ketBaru.trim(), nominal: nomBaru, kategori: kategoriTerpilih }) }).catch(() => {});
+      muatKeFormAtas(item);
+      paket.daftar.splice(idx, 1);
+      if (urlGas && idTx) fetch(urlGas, { method: "POST", body: JSON.stringify({ action: "delete", id: idTx }) }).catch(() => {});
     }
     localStorage.setItem(paket.kunci, JSON.stringify(paket.daftar));
     if (typeof renderRiwayat === "function") renderRiwayat();
