@@ -173,7 +173,7 @@ function tambahCrm() {
 function renderCrm() {
   const list = JSON.parse(localStorage.getItem("sirgayo_crm") || "[]");
   if (!list.length) { document.getElementById("boxCrm").innerHTML = "<p style='font-size:12px;color:#64748b'>Belum ada data konsumen atau kurir.</p>"; return; }
-   const waBase = "https:" + "https://wa.me";
+     const waBase = ["https:", "", "wa.me", ""].join("/");
 
   document.getElementById("boxCrm").innerHTML = `<table><tr><th>Nama & Riwayat</th><th class="num">Aksi</th></tr>${list.map(c => { const hp = String(c.wa || "").replace(/\D/g, ""); const waNum = hp.startsWith("0") ? "62" + hp.slice(1) : hp; return `<tr><td><b>${c.nama}</b> (${c.tipe === "Konsumen" ? "Order ke-" + c.orderKe : "Kurir"})<br><span style="font-size:11px;color:#475569">${c.riwayat || "-"} • ${c.waktu}</span></td><td class="num"><a href="${waBase + waNum}" target="_blank" class="btn-wa">Chat WA</a></td></tr>`; }).join("")}</table>`;
 }
