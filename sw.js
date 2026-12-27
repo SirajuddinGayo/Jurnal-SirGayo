@@ -1,5 +1,5 @@
-const CACHE_NAME = "jurnal-sirgayo-v4";
-const ASSETS = ["./", "./index.html", "./manifest.json", "./patch.js", "./stok.js", "./laporan.html", "./laporan.js"];
+const CACHE_NAME = "jurnal-sirgayo-v5";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./patch.js", "./stok.js", "./pribadi.js", "./laporan.html", "./laporan.js"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
