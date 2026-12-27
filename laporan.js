@@ -20,7 +20,14 @@ const MASTER_BOM_DEFAULT = [
 
 let entitasAktif = "ALL";
 const rp = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
-const getGasUrl = () => localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
+const getGasUrl = () => {
+  for (let i = 0; i < localStorage.length; i++) {
+    const val = localStorage.getItem(localStorage.key(i)) || "";
+    if (val.startsWith("https:") && val.includes("script.google")) return val.trim();
+  }
+  return "";
+};
+
 
 function kirimKeGas(payload) {
   const url = getGasUrl();
