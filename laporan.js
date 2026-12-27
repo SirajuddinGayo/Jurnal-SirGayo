@@ -1,4 +1,4 @@
-/* laporan.js Bagian 1 - 4 Laporan Keuangan SAK EMKM & Sinkronisasi Saldo_Awal */
+/* laporan.js Bagian 1 - 4 Laporan Keuangan SAK EMKM & Saldo Awal */
 const MASTER_BOM_DEFAULT = [
   { unit: "SirGayo Coffee", kode: "AN-H", nama: "Arabika Natural Kopi Hitam", hpp: 3857, jual: 13500 },
   { unit: "SirGayo Coffee", kode: "AN-S", nama: "Arabika Natural Sanger", hpp: 5370, jual: 16500 },
@@ -27,7 +27,6 @@ const getGasUrl = () => {
   }
   return "";
 };
-
 
 function kirimKeGas(payload) {
   const url = getGasUrl();
@@ -91,7 +90,7 @@ function hitungLaporan() {
   document.getElementById("boxEkuitas").innerHTML = `<table><tr><th>Komponen Perubahan Ekuitas</th><th class="num">Jumlah</th></tr><tr><td>Modal Awal Pemilik</td><td class="num">${rp(modalAwal)}</td></tr><tr><td>Ditambah: Laba Bersih Berjalan</td><td class="num">${rp(labaBersih)}</td></tr><tr><td>Dikurangi: Prive / Penarikan Pribadi</td><td class="num">(${rp(prive)})</td></tr><tr class="tot"><td>Modal Akhir Pemilik</td><td class="num">${rp(ekuitasAkhir)}</td></tr></table>`;
   document.getElementById("boxArusKas").innerHTML = `<table><tr><th>Aktivitas Arus Kas</th><th class="num">Jumlah</th></tr><tr><td>Kas Masuk dari Pelanggan</td><td class="num">${rp(totPend)}</td></tr><tr><td>Kas Keluar HPP & Operasional</td><td class="num">(${rp(pos["Harga Pokok Penjualan (HPP)"] + totBeban)})</td></tr><tr><td>Arus Kas Pendanaan (Prive)</td><td class="num">(${rp(prive)})</td></tr><tr class="tot"><td>Saldo Kas Akhir</td><td class="num">${rp(kasAkhir)}</td></tr></table>`;
 }
-/* laporan.js Bagian 2 - Sinkronisasi Bahan_Baku, Direktori & Event Listener */
+/* laporan.js Bagian 2 - Tarik Bahan_Baku, Saldo_Awal, Direktori & Tombol Tab */
 async function muatDataLengkapDariSheet() {
   const urlGas = getGasUrl();
   if (!urlGas) return;
@@ -99,14 +98,15 @@ async function muatDataLengkapDariSheet() {
     const res = await fetch(urlGas);
     const json = await res.json();
     if (Array.isArray(json.bahan) && json.bahan.length > 0) {
-      const mapped = json.bahan.map(r => ({
-        kode: String(r.Kode_Bahan || ""), nama: String(r.Nama_Bahan || ""), satuan: String(r.Satuan || ""),
-        awal: Number(r.Stok_Awal) || 0, masuk: Number(r.Stok_Masuk) || 0,
-        terpakai: Number(r.Stok_Terpakai) || 0, sisa: Number(r.Sisa_Stok) || 0, harga: Number(r.Harga_Beli_Satuan) || 0
-      }));
+      const mapped = json.bahan.map(r => {
+        const awal = Number(r.Stok_Awal) || 0, masuk = Number(r.Stok_Masuk) || 0, terpakai = Number(r.Stok_Terpakai) || 0;
+        const sisaSheet = Number(r.Sisa_Stok);
+        const sisa = (!isNaN(sisaSheet) && sisaSheet > 0) ? sisaSheet : Math.max(0, awal + masuk - terpakai);
+        return { kode: String(r.Kode_Bahan || ""), nama: String(r.Nama_Bahan || ""), satuan: String(r.Satuan || ""), awal, masuk, terpakai, sisa, harga: Number(r.Harga_Beli_Satuan) || 0 };
+      });
       localStorage.setItem("sirgayo_bahan_baku", JSON.stringify(mapped));
     }
-        const listSaldo = json.saldo_awal || json.saldoAwal || [];
+    const listSaldo = json.saldo_awal || json.saldoAwal || [];
     if (Array.isArray(listSaldo) && listSaldo.length > 0) {
       const map = JSON.parse(localStorage.getItem("sirgayo_saldo_awal_map") || "{}");
       let totKas = 0, totAset = 0, totUtang = 0;
@@ -118,11 +118,9 @@ async function muatDataLengkapDariSheet() {
         if (ent) map[ent] = { kas, aset, utang };
         if (ent !== "ALL") { totKas += kas; totAset += aset; totUtang += utang; }
       });
-      if (!map["ALL"]) map["ALL"] = { kas: totKas, aset: totAset, utang: totUtang };
+      map["ALL"] = { kas: totKas, aset: totAset, utang: totUtang };
       localStorage.setItem("sirgayo_saldo_awal_map", JSON.stringify(map));
       hitungLaporan();
-    }
-
     }
     if (Array.isArray(json.direktori) && json.direktori.length > 0) {
       const crm = json.direktori.map(d => ({
@@ -153,7 +151,7 @@ function ubahStokManual(kode, nama, satuan, sisaLama) {
 }
 
 function renderStokDanBom() {
-  const list = window.ambilStokBahan ? window.ambilStokBahan() : JSON.parse(localStorage.getItem("sirgayo_bahan_baku") || "[]");
+  const list = JSON.parse(localStorage.getItem("sirgayo_bahan_baku") || "[]");
   const logs = JSON.parse(localStorage.getItem("sirgayo_log_stok") || "[]");
   const fList = entitasAktif === "ALL" ? list : list.filter(x => {
     if (entitasAktif === "SirGayo Marinasi") return x.kode.startsWith("MR-") || x.kode === "AIR-GLN";
@@ -189,8 +187,7 @@ function tambahCrm() {
 function renderCrm() {
   const list = JSON.parse(localStorage.getItem("sirgayo_crm") || "[]");
   if (!list.length) { document.getElementById("boxCrm").innerHTML = "<p style='font-size:12px;color:#64748b'>Belum ada data konsumen atau kurir.</p>"; return; }
-     const waBase = ["https:", "", "wa.me", ""].join("/");
-
+  const waBase = ["https:", "", "wa.me", ""].join("/");
   document.getElementById("boxCrm").innerHTML = `<table><tr><th>Nama & Riwayat</th><th class="num">Aksi</th></tr>${list.map(c => { const hp = String(c.wa || "").replace(/\D/g, ""); const waNum = hp.startsWith("0") ? "62" + hp.slice(1) : hp; return `<tr><td><b>${c.nama}</b> (${c.tipe === "Konsumen" ? "Order ke-" + c.orderKe : "Kurir"})<br><span style="font-size:11px;color:#475569">${c.riwayat || "-"} • ${c.waktu}</span></td><td class="num"><a href="${waBase + waNum}" target="_blank" class="btn-wa">Chat WA</a></td></tr>`; }).join("")}</table>`;
 }
 
