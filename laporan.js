@@ -106,14 +106,23 @@ async function muatDataLengkapDariSheet() {
       }));
       localStorage.setItem("sirgayo_bahan_baku", JSON.stringify(mapped));
     }
-    if (Array.isArray(json.saldoAwal) && json.saldoAwal.length > 0) {
+        const listSaldo = json.saldo_awal || json.saldoAwal || [];
+    if (Array.isArray(listSaldo) && listSaldo.length > 0) {
       const map = JSON.parse(localStorage.getItem("sirgayo_saldo_awal_map") || "{}");
-      json.saldoAwal.forEach(s => {
-        const ent = s.Entitas || "ALL";
-        map[ent] = { kas: (Number(s.Kas_Awal) || 0) + (Number(s.Bank_Awal) || 0), aset: (Number(s.Persediaan_Awal) || 0) + (Number(s.Peralatan_Awal) || 0), utang: Number(s.Hutang_Awal) || 0 };
+      let totKas = 0, totAset = 0, totUtang = 0;
+      listSaldo.forEach(s => {
+        const ent = String(s.Entitas || "").trim();
+        const kas = (Number(s.Kas_Awal) || 0) + (Number(s.Bank_Awal) || 0);
+        const aset = (Number(s.Persediaan_Awal) || 0) + (Number(s.Peralatan_Awal) || 0);
+        const utang = Number(s.Hutang_Awal) || 0;
+        if (ent) map[ent] = { kas, aset, utang };
+        if (ent !== "ALL") { totKas += kas; totAset += aset; totUtang += utang; }
       });
+      if (!map["ALL"]) map["ALL"] = { kas: totKas, aset: totAset, utang: totUtang };
       localStorage.setItem("sirgayo_saldo_awal_map", JSON.stringify(map));
       hitungLaporan();
+    }
+
     }
     if (Array.isArray(json.direktori) && json.direktori.length > 0) {
       const crm = json.direktori.map(d => ({
