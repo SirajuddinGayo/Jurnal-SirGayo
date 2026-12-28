@@ -1,6 +1,5 @@
 (function () {
   const LS_TX = "sg_pribadi_tx";
-  
   const LS_URL = "sg_pribadi_url";
   let lastParsedSig = "";
   let isRendering = false;
