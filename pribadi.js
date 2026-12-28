@@ -284,3 +284,49 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
   window.addEventListener("DOMContentLoaded", () => setTimeout(pasangLaporanPribadi, 400));
   setInterval(pasangLaporanPribadi, 2000);
 })();
+/* pribadi.js Bagian 4 - Klik Baris Kategori Pribadi untuk Lihat Detail */
+(function () {
+  let aktif = "";
+  setInterval(() => {
+    const box = document.getElementById("boxLaporanPribadi");
+    const tbl = box && box.style.display !== "none" ? box.querySelector("table") : null;
+    if (!tbl) return;
+    tbl.querySelectorAll("tr").forEach((tr, i) => {
+      if (i === 0 || tr.dataset.ok) return;
+      const td = tr.querySelector("td");
+      if (!td) return;
+      const grup = td.textContent.replace(/[▼▶]/g, "").trim();
+      tr.dataset.ok = "1";
+      tr.style.cursor = "pointer";
+      td.innerHTML = `<span style="color:#0284c7;font-size:10px">${aktif === grup ? "▼ " : "▶ "}</span><b>${grup}</b>`;
+      tr.onclick = () => { aktif = aktif === grup ? "" : grup; renderDetail(box, tbl); };
+    });
+    renderDetail(box, tbl);
+  }, 800);
+
+  function renderDetail(box, tbl) {
+    let p = document.getElementById("panelDetailPribadi");
+    if (!aktif) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement("div");
+      p.id = "panelDetailPribadi";
+      p.style.cssText = "background:#fff;border:1px solid #0284c7;border-radius:8px;padding:10px;margin:8px 0;";
+      tbl.insertAdjacentElement("afterend", p);
+    }
+    const list = (typeof ambilSemuaTransaksi === "function" ? ambilSemuaTransaksi() : []).filter(tx => {
+      if (String(tx.entitas || tx.Entitas || "").trim() !== "Pribadi") return false;
+      const j = String(tx.jenis || tx.Jenis || "").toLowerCase();
+      const k = String(tx.keterangan || tx.Keterangan || "");
+      const m = k.match(/^\[(.*?)\s*-\s*(.*?)\]/);
+      const g = m ? m[1] : ((j.includes("masuk") || j.includes("pendapatan")) ? "Pendapatan Pribadi" : "Pengeluaran Umum");
+      return g === aktif;
+    }).reverse();
+    const rows = list.map(tx => {
+      const msk = /masuk|pendapatan/i.test(tx.jenis || tx.Jenis || "");
+      const nom = "Rp " + Math.round(Number(tx.nominal || tx.Nominal || 0)).toLocaleString("id-ID");
+      return `<tr><td style="font-size:11px;padding:4px 0;border-bottom:1px solid #f1f5f9"><span style="color:#64748b">${tx.tanggal || tx.Tanggal || "-"}</span><br><b>${tx.keterangan || tx.Keterangan || "-"}</b></td><td class="num" style="font-size:12px;font-weight:700;color:${msk ? "#15803d" : "#b91c1c"}">${msk ? "+" : "-"}${nom}</td></tr>`;
+    }).join("");
+    p.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b style="font-size:12px;color:#0369a1">🔍 Detail: ${aktif} (${list.length})</b><button type="button" style="border:none;background:#fee2e2;color:#b91c1c;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer">✕</button></div><table style="width:100%">${rows}</table>`;
+    p.querySelector("button").onclick = () => { aktif = ""; p.remove(); };
+  }
+})();
