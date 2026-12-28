@@ -120,7 +120,7 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
   window.addEventListener("DOMContentLoaded", pasangPanelInputPribadi);
 })();
 
-/* pribadi.js Bagian 3 - Tab Laporan Pribadi Otomatis di laporan.html */
+/* pribadi.js Bagian 3 - Laporan Rinci Anggota Keluarga & Rumah Tangga di laporan.html */
 (function () {
   const rpPrib = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
 
@@ -143,17 +143,15 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     if (!tabsBar || document.getElementById("tabBtnPribadi")) return;
 
     const btn = document.createElement("button");
-    btn.id = "tabBtnPribadi";
-    btn.className = "tab";
-    btn.dataset.tab = "pribadi";
+    btn.id = "tabBtnPribadi"; btn.className = "tab"; btn.dataset.tab = "pribadi";
     btn.textContent = "🏠 Pribadi";
     tabsBar.appendChild(btn);
 
     const sec = document.createElement("div");
-    sec.id = "sec-pribadi";
-    sec.className = "seksi hidden";
-    sec.innerHTML = `<div class="card"><h3>🏠 Ringkasan Keuangan Pribadi & Keluarga</h3><div id="boxRingkasPribadi"></div></div>
-      <div class="card"><h3>📊 Pengeluaran per Anggota & Pos Rumah Tangga</h3><div id="boxKatPribadi"></div></div>
+    sec.id = "sec-pribadi"; sec.className = "seksi hidden";
+    sec.innerHTML = `<div class="card"><h3>🏠 Ringkasan Kas & Pendapatan Pribadi</h3><div id="boxRingkasPribadi"></div></div>
+      <div class="card"><h3>👨‍👩‍👧‍👦 Rincian Pengeluaran per Anggota Keluarga</h3><div id="boxAnggotaPribadi"></div></div>
+      <div class="card"><h3>🏡 Rincian Rumah, Kendaraan & Belanja Dapur</h3><div id="boxRumahPribadi"></div></div>
       <div class="card"><h3>⚖️ Pemetaan ke Laporan Keuangan & Neraca</h3><div id="boxNeracaPribadi"></div></div>`;
     const lastSec = document.querySelectorAll(".seksi");
     if (lastSec.length) lastSec[lastSec.length - 1].parentNode.appendChild(sec);
@@ -161,42 +159,57 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     btn.onclick = () => {
       document.querySelectorAll(".tabs .tab").forEach(b => b.classList.remove("aktif"));
       document.querySelectorAll(".seksi").forEach(s => s.classList.add("hidden"));
-      btn.classList.add("aktif");
-      sec.classList.remove("hidden");
+      btn.classList.add("aktif"); sec.classList.remove("hidden");
       renderLaporanPribadi();
     };
   }
 
   function renderLaporanPribadi() {
     const txs = ambilTransaksiPribadi();
+    const anggotaList = ["Papa", "Mama", "Frydo", "Win", "Yola", "Dinda"];
+    const asetList = ["Rumah Sei Rotan", "Rumah Perjuangan", "Mobil", "Motor", "Transportasi Lainnya", "Belanja Dapur"];
     let masuk = 0, keluar = 0;
-    const perKat = {}, perPos = {};
+    const perGrup = {}, detailGrup = {}, perPos = {};
+
     txs.forEach(tx => {
       const nom = Number(tx.nominal || tx.Nominal || 0);
       const tipe = (tx.tipe || tx.Tipe || tx.jenis || tx.Jenis || "").toLowerCase();
       const isMasuk = tipe.includes("masuk") || tipe.includes("pendapatan");
       const ket = String(tx.keterangan || tx.Keterangan || "");
       const mKat = ket.match(/\[(.*?)\]/), mPos = ket.match(/\((.*?)\)/);
-      const labelKat = mKat ? mKat[1] : (tx.kategori || tx.Kategori || "Umum Pribadi");
+      const rawKat = mKat ? mKat[1] : (tx.kategori || tx.Kategori || "Lainnya");
+      const parts = rawKat.split(" - ");
+      const grup = parts[0].trim();
+      const sub = parts[1] ? parts[1].trim() : ket;
       const labelPos = mPos ? mPos[1] : (isMasuk ? "Pendapatan Pribadi & Keluarga" : "Beban Pribadi, Penampilan & Sosial");
-      if (isMasuk) masuk += nom;
-      else { keluar += nom; perKat[labelKat] = (perKat[labelKat] || 0) + nom; }
+
+      if (isMasuk) { masuk += nom; }
+      else {
+        keluar += nom;
+        perGrup[grup] = (perGrup[grup] || 0) + nom;
+        if (!detailGrup[grup]) detailGrup[grup] = {};
+        detailGrup[grup][sub] = (detailGrup[grup][sub] || 0) + nom;
+      }
       perPos[labelPos] = (perPos[labelPos] || 0) + nom;
     });
+
+    const buatTabelGrup = (daftar) => daftar.map(g => {
+      const tot = perGrup[g] || 0;
+      const subObj = detailGrup[g] || {};
+      const subTxt = Object.keys(subObj).map(s => `${s}: ${rpPrib(subObj[s])}`).join(" • ");
+      return `<tr><td><b>${g}</b>${subTxt ? `<br><span style="font-size:11px;color:#475569">${subTxt}</span>` : ""}</td><td class="num" style="font-weight:700;color:${tot > 0 ? '#dc2626' : '#64748b'}">${rpPrib(tot)}</td></tr>`;
+    }).join("");
 
     document.getElementById("boxRingkasPribadi").innerHTML = `<table>
       <tr><td>Total Pendapatan Pribadi (Papa & Mama)</td><td class="num" style="color:#15803d;font-weight:700">${rpPrib(masuk)}</td></tr>
       <tr><td>Total Pengeluaran Pribadi & Keluarga</td><td class="num" style="color:#dc2626;font-weight:700">${rpPrib(keluar)}</td></tr>
       <tr class="tot"><td>Surplus / (Defisit) Kas Pribadi</td><td class="num">${rpPrib(masuk - keluar)}</td></tr>
     </table>`;
-
-    const rKat = Object.keys(perKat).sort((a, b) => perKat[b] - perKat[a]).map(k => `<tr><td>${k}</td><td class="num">${rpPrib(perKat[k])}</td></tr>`).join("");
-    document.getElementById("boxKatPribadi").innerHTML = rKat ? `<table><tr><th>Kategori & Sub-Pilihan</th><th class="num">Total</th></tr>${rKat}</table>` : "<p style='font-size:12px;color:#64748b'>Belum ada pengeluaran pribadi tercatat.</p>";
-
+    document.getElementById("boxAnggotaPribadi").innerHTML = `<table><tr><th>Anggota Keluarga & Rincian</th><th class="num">Total</th></tr>${buatTabelGrup(anggotaList)}</table>`;
+    document.getElementById("boxRumahPribadi").innerHTML = `<table><tr><th>Pos Rumah, Kendaraan & Dapur</th><th class="num">Total</th></tr>${buatTabelGrup(asetList)}</table>`;
     const rPos = Object.keys(perPos).map(p => `<tr><td>${p}</td><td class="num">${rpPrib(perPos[p])}</td></tr>`).join("");
     document.getElementById("boxNeracaPribadi").innerHTML = rPos ? `<table><tr><th>Pos Standar Akuntansi / Neraca</th><th class="num">Nilai</th></tr>${rPos}</table>` : "<p style='font-size:12px;color:#64748b'>Belum ada pemetaan pos neraca.</p>";
   }
 
   window.addEventListener("DOMContentLoaded", pasangTabLaporanPribadi);
 })();
-
