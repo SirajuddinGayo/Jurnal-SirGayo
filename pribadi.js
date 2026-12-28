@@ -193,3 +193,94 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
 
   window.addEventListener("DOMContentLoaded", pasangPanelInputPribadi);
 })();
+/* pribadi.js Bagian 3 - Laporan Khusus Pribadi & Koreksi Pos di laporan.html */
+(function () {
+  function pasangLaporanPribadi() {
+    const secKeu = document.getElementById("sec-keuangan") || document.getElementById("boxNeraca")?.parentElement;
+    if (!secKeu) return;
+
+    let boxPrib = document.getElementById("boxLaporanPribadi");
+    if (!boxPrib) {
+      boxPrib = document.createElement("div");
+      boxPrib.id = "boxLaporanPribadi";
+      boxPrib.style.cssText = "display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:12px;margin:12px 0;";
+      const targetNeraca = document.getElementById("boxNeraca");
+      if (targetNeraca && targetNeraca.parentElement) {
+        targetNeraca.parentElement.insertBefore(boxPrib, targetNeraca);
+      } else {
+        secKeu.prepend(boxPrib);
+      }
+    }
+
+    const aktifBtn = document.querySelector("#filterEntitas .pil.aktif");
+    const isPribadi = aktifBtn && (aktifBtn.dataset.ent === "Pribadi" || /pribadi/i.test(aktifBtn.textContent));
+    boxPrib.style.display = isPribadi ? "block" : "none";
+    if (!isPribadi) return;
+
+    const semua = typeof ambilSemuaTransaksi === "function" ? ambilSemuaTransaksi() : [];
+    const dataPrib = semua.filter(x => String(x.entitas || x.Entitas || "").trim() === "Pribadi");
+    const rpFmt = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+
+    const rekapKat = {};
+    let totMasuk = 0, totKeluar = 0;
+
+    dataPrib.forEach(tx => {
+      const nom = Number(tx.nominal || tx.Nominal || 0);
+      const jns = String(tx.jenis || tx.Jenis || "").toLowerCase();
+      const ket = String(tx.keterangan || tx.Keterangan || "");
+      const isMasuk = jns.includes("masuk") || jns.includes("pendapatan");
+      if (isMasuk) totMasuk += nom;
+      else totKeluar += nom;
+
+      const m = ket.match(/^\[(.*?)\s*-\s*(.*?)\]/);
+      const grup = m ? m[1] : (isMasuk ? "Pendapatan Pribadi" : "Pengeluaran Umum");
+      if (!rekapKat[grup]) rekapKat[grup] = { masuk: 0, keluar: 0 };
+      if (isMasuk) rekapKat[grup].masuk += nom;
+      else rekapKat[grup].keluar += nom;
+    });
+
+    const barisGrup = Object.keys(rekapKat).map(g => `
+      <tr>
+        <td><b>${g}</b></td>
+        <td class="num" style="color:#15803d">${rekapKat[g].masuk ? rpFmt(rekapKat[g].masuk) : "-"}</td>
+        <td class="num" style="color:#b91c1c">${rekapKat[g].keluar ? rpFmt(rekapKat[g].keluar) : "-"}</td>
+      </tr>
+    `).join("");
+
+    const barisTx = dataPrib.slice().reverse().slice(0, 25).map(tx => {
+      const nom = Number(tx.nominal || tx.Nominal || 0);
+      const jns = String(tx.jenis || tx.Jenis || "").toLowerCase();
+      const isMasuk = jns.includes("masuk") || jns.includes("pendapatan");
+      return `<tr>
+        <td style="font-size:11px">${tx.tanggal || tx.Tanggal || "-"}<br><b>${tx.keterangan || tx.Keterangan || "-"}</b></td>
+        <td class="num" style="font-weight:700;color:${isMasuk ? '#15803d' : '#b91c1c'}">${isMasuk ? '+' : '-'}${rpFmt(nom)}</td>
+      </tr>`;
+    }).join("");
+
+    boxPrib.innerHTML = `
+      <h3 style="margin:0 0 8px;font-size:14px;color:#0369a1;">🏠 Ringkasan & Rincian Jurnal Pribadi (${dataPrib.length} Transaksi)</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div style="background:#fff;padding:8px;border-radius:8px;border:1px solid #cbd5e1;">
+          <div style="font-size:11px;color:#64748b">Total Pemasukan Pribadi</div>
+          <div style="font-size:14px;font-weight:700;color:#15803d">${rpFmt(totMasuk)}</div>
+        </div>
+        <div style="background:#fff;padding:8px;border-radius:8px;border:1px solid #cbd5e1;">
+          <div style="font-size:11px;color:#64748b">Total Pengeluaran Pribadi</div>
+          <div style="font-size:14px;font-weight:700;color:#b91c1c">${rpFmt(totKeluar)}</div>
+        </div>
+      </div>
+      ${barisGrup ? `<table><tr><th>Kelompok / Anggota Keluarga</th><th class="num">Masuk</th><th class="num">Keluar</th></tr>${barisGrup}</table>` : "<p style='font-size:12px;color:#64748b'>Belum ada data transaksi Pribadi.</p>"}
+      <h4 style="margin:12px 0 6px;font-size:12px;color:#334155;">📋 Rincian Transaksi Pribadi Terbaru</h4>
+      ${barisTx ? `<table><tr><th>Tanggal & Keterangan</th><th class="num">Nominal</th></tr>${barisTx}</table>` : ""}
+    `;
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#filterEntitas .pil")) {
+      setTimeout(pasangLaporanPribadi, 80);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", () => setTimeout(pasangLaporanPribadi, 400));
+  setInterval(pasangLaporanPribadi, 2000);
+})();
