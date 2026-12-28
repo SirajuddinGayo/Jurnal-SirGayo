@@ -55,7 +55,6 @@
       };
     }
   }
-
   function sinkronInput() {
     const elMentah = document.getElementById("revMentah");
     const elNom = document.getElementById("revNominal");
@@ -67,6 +66,7 @@
     const pil = document.getElementById("btnPilKat");
     if (pil) pil.textContent = `🏷️ ${kategoriTerpilih} ▾`;
   }
+
   function cariPaket() {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -80,10 +80,8 @@
   }
 
   function muatKeFormAtas(item) {
-    const isi = (ids, val) => {
-      for (const id of ids) { const el = document.getElementById(id); if (el) { el.value = val ?? ""; el.dispatchEvent(new Event("change", { bubbles: true })); break; } }
-    };
-    const ent = item.entitas || item.Entitas || "";
+    const isi = (ids, val) => { for (const id of ids) { const el = document.getElementById(id); if (el) { el.value = val ?? ""; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); break; } } };
+    const ent = (item.entitas || item.Entitas || "").trim();
     document.querySelectorAll("button, .pil, [data-ent]").forEach(b => { if ((b.textContent || "").trim() === ent) b.click(); });
     isi(["revTanggal", "inTanggal", "tgl", "tanggal"], item.tanggal || item.Tanggal || "");
     isi(["revJenis", "inJenis", "jenis"], item.jenis || item.Jenis || "Pemasukan");
@@ -94,11 +92,6 @@
     isi(["revWaKonsumen", "inWaKonsumen", "wa_konsumen"], item.wa_konsumen || item.WA_Konsumen || "");
     isi(["revDriver", "inDriver", "driver"], item.driver || item.Driver || "");
     isi(["revWaDriver", "inWaDriver", "wa_driver"], item.wa_driver || item.WA_Driver || "");
-    if (item.kategori || item.Kategori) {
-      kategoriTerpilih = item.kategori || item.Kategori;
-      const pil = document.getElementById("btnPilKat");
-      if (pil) pil.textContent = `🏷️ ${kategoriTerpilih} ▾`;
-    }
     const targetScroll = document.getElementById("revMentah") || document.body;
     targetScroll.scrollIntoView({ behavior: "smooth", block: "center" });
     if (targetScroll.focus) targetScroll.focus();
@@ -108,12 +101,16 @@
     const paket = cariPaket();
     if (!paket) return alert("Data lokal tidak ditemukan.");
     const bersih = teksKartu.replace(/✏️\s*Koreksi|🗑️\s*Hapus/g, "").toLowerCase();
-    const idx = paket.daftar.findIndex(x => bersih.includes(String(x.keterangan || x.Keterangan || "").toLowerCase()) && String(x.keterangan || x.Keterangan || "").length >= 3);
+    const angkaKartu = parseInt(bersih.replace(/\D/g, ""), 10) || 0;
+    const idx = paket.daftar.findIndex(x => {
+      const ket = String(x.keterangan || x.Keterangan || "").trim().toLowerCase();
+      const nom = Number(x.nominal || x.Nominal || 0);
+      return (ket.length >= 2 && bersih.includes(ket)) || (nom > 0 && String(angkaKartu).includes(String(nom)));
+    });
     if (idx === -1) return alert("Transaksi tidak cocok.");
     const item = paket.daftar[idx];
     const idTx = item.id || item.ID || "";
     const urlGas = localStorage.getItem("gasUrl") || localStorage.getItem("urlAppsScript") || "";
-
     if (mode === "hapus") {
       if (!confirm("Hapus transaksi: " + (item.keterangan || item.Keterangan || "") + "?")) return;
       paket.daftar.splice(idx, 1);
