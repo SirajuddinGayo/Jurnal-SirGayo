@@ -1,6 +1,7 @@
 (function () {
-  const LS_URL = "jurnal_sirgayo_gas_url";
-  let lastParsedText = "";
+  const LS_TX = "sg_pribadi_tx";
+  const LS_URL = "sg_pribadi_url";
+  let lastParsedSig = "";
   let isRendering = false;
 
   if ("serviceWorker" in navigator) {
@@ -8,26 +9,24 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!refreshing) { refreshing = true; window.location.reload(); }
     });
-    navigator.serviceWorker.getRegistrations().then(regs => {
-      regs.forEach(r => r.update());
-    });
+    navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.update()));
   }
 
-  function todayISO() {
-    const d = new Date();
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
+  function todayWIB() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
   }
 
   function normDate(str) {
     if (!str) return "";
     const s = String(str).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) return d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+      return s.slice(0, 10);
+    }
     const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-    const d = new Date(s);
-    if (!isNaN(d.getTime())) {
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
-    }
     return "";
   }
 
@@ -45,40 +44,29 @@
     return nums ? (parseInt(nums[nums.length - 1].replace(/[.,]/g, ""), 10) || 0) : 0;
   }
 
-  function findTxStorageKey() {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      try {
-        const val = JSON.parse(localStorage.getItem(k));
-        if (Array.isArray(val) && val.length > 0 && (val[0].nominal !== undefined || val[0].Nominal !== undefined)) {
-          return k;
-        }
-      } catch (e) {}
-    }
-    return "jurnal_sirgayo_tx";
+  function setInputSmart(el, val) {
+    if (!el) return;
+    el.value = val;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   function getTxList() {
-    const key = findTxStorageKey();
     try {
-      const arr = JSON.parse(localStorage.getItem(key) || "[]");
+      const arr = JSON.parse(localStorage.getItem(LS_TX) || "[]");
       return Array.isArray(arr) ? arr : [];
     } catch (e) { return []; }
   }
 
   function saveTxList(arr) {
-    const key = findTxStorageKey();
-    localStorage.setItem(key, JSON.stringify(arr));
-    if (key !== "jurnal_sirgayo_tx") localStorage.setItem("jurnal_sirgayo_tx", JSON.stringify(arr));
+    localStorage.setItem(LS_TX, JSON.stringify(arr));
   }
 
   function getGasUrl() {
-    for (let i = 0; i < localStorage.length; i++) {
-      const v = localStorage.getItem(localStorage.key(i)) || "";
-      if (v.includes("script." + "https://google.com")) return v.trim();
-    }
+    const saved = localStorage.getItem(LS_URL);
+    if (saved) return saved.trim();
     const inp = document.getElementById("gasUrlInput");
-    return inp ? inp.value.trim() : (localStorage.getItem(LS_URL) || "");
+    return inp ? inp.value.trim() : "";
   }
 
   function syncFromSheet() {
@@ -88,10 +76,10 @@
       .then(r => r.json())
       .then(res => {
         const rows = res.transaksi || res.data || [];
-        if (!Array.isArray(rows) || rows.length === 0) return;
+        if (!Array.isArray(rows)) return;
         const mapped = rows.map((r, idx) => ({
           id: r.ID || r.id || ("TX-" + idx),
-          tanggal: normDate(r.Tanggal || r.tanggal) || todayISO(),
+          tanggal: normDate(r.Tanggal || r.tanggal),
           entitas: r.Entitas || r.entitas || "Pribadi",
           jenis: r.Jenis || r.jenis || "Pengeluaran",
           kategori: r.Kategori || r.kategori || "Umum",
@@ -112,7 +100,7 @@
     const bar = document.createElement("div");
     bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;padding:8px 10px;background:#f1f5f9;border-radius:8px;border:1px solid #cbd5e1;";
     bar.innerHTML = `<span style="font-size:12px;font-weight:700;color:#1e3a8a;">📅 Filter Tanggal:</span>
-      <input type="date" id="filterTglRiwayat" value="${todayISO()}" style="padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:13px;font-weight:600;">`;
+      <input type="date" id="filterTglRiwayat" value="${todayWIB()}" style="padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:13px;font-weight:600;">`;
     listEl.parentNode.insertBefore(bar, listEl);
     document.getElementById("filterTglRiwayat").addEventListener("change", renderFilterRiwayat);
   }
@@ -126,12 +114,10 @@
       const dateInput = document.getElementById("filterTglRiwayat");
       if (!listEl || !dateInput) return;
 
-      const targetTgl = dateInput.value || todayISO();
-      const all = getTxList();
-      const filtered = all
+      const targetTgl = dateInput.value || todayWIB();
+      const filtered = getTxList()
         .filter(tx => normDate(tx.tanggal || tx.Tanggal) === targetTgl)
-        .slice()
-        .reverse();
+        .slice().reverse();
 
       if (filtered.length === 0) {
         listEl.innerHTML = `<div style="text-align:center;color:#64748b;padding:14px;font-size:13px;background:#fff;border-radius:8px;border:1px dashed #cbd5e1;">Tidak ada transaksi pada tanggal <b>${targetTgl}</b>.</div>`;
@@ -169,35 +155,108 @@
     }
   }
 
+  function collectAllTexts() {
+    const texts = [];
+    document.querySelectorAll("input[type='text'], textarea").forEach(el => {
+      if (el.id !== "gasUrlInput" && el.value && el.value.trim()) texts.push(el.value.trim());
+    });
+    return texts.join(" | ");
+  }
+
+  function syncNominalFields() {
+    const combined = collectAllTexts();
+    const angka = parseNominalSmart(combined);
+    const nomInputs = Array.from(document.querySelectorAll("input[type='number'], #revNominal, input[id*='nominal' i], input[placeholder*='nominal' i]"))
+      .filter(el => el.id !== "revQty" && !/qty/i.test(el.id + el.placeholder));
+
+    let manualVal = 0;
+    nomInputs.forEach(el => {
+      const v = Number(String(el.value || "").replace(/[^\d]/g, ""));
+      if (v > 0 && el.id !== "revNominal") manualVal = v;
+    });
+
+    const revNom = document.getElementById("revNominal");
+    if (manualVal > 0 && revNom && Number(revNom.value || 0) === 0) {
+      setInputSmart(revNom, manualVal);
+      return;
+    }
+
+    if (angka > 0 && combined !== lastParsedSig) {
+      lastParsedSig = combined;
+      nomInputs.forEach(el => {
+        if (!el.value || Number(el.value) === 0) setInputSmart(el, angka);
+      });
+    }
+  }
+
+  function fallbackSaveIfStuck(beforeCount) {
+    setTimeout(() => {
+      const nowList = getTxList();
+      if (nowList.length > beforeCount) {
+        renderFilterRiwayat();
+        return;
+      }
+      let nom = 0;
+      document.querySelectorAll("#revNominal, input[type='number'], input[id*='nominal' i]").forEach(el => {
+        if (el.id !== "revQty" && !/qty/i.test(el.id + el.placeholder)) {
+          const v = Number(String(el.value || "").replace(/[^\d]/g, ""));
+          if (v > nom) nom = v;
+        }
+      });
+      if (nom <= 0) nom = parseNominalSmart(collectAllTexts());
+      if (nom <= 0) return;
+
+      const tgl = (document.getElementById("tglTransaksi") || {}).value || todayWIB();
+      const ent = (document.getElementById("entitasSelect") || {}).value || "Pribadi";
+      const jenisEl = document.getElementById("revJenis") || document.getElementById("jenisTransaksi");
+      const jns = jenisEl ? (jenisEl.options[jenisEl.selectedIndex]?.text || jenisEl.value || "Pengeluaran") : "Pengeluaran";
+      const katEl = document.getElementById("revKategori");
+      const kat = katEl ? (katEl.value || "Pengeluaran Keluarga") : "Pengeluaran Keluarga";
+      const ket = (document.getElementById("revKet") || document.getElementById("revMentah") || {}).value || collectAllTexts() || "Transaksi Pribadi";
+
+      const newTx = {
+        id: window.editingTxId || ("TX-" + Date.now()),
+        tanggal: normDate(tgl) || todayWIB(),
+        entitas: ent,
+        jenis: /masuk/i.test(jns) ? "Pemasukan" : (/transfer|mutasi/i.test(jns) ? "Transfer" : "Pengeluaran"),
+        kategori: kat,
+        keterangan: ket,
+        nominal: nom
+      };
+
+      const updated = nowList.filter(x => String(x.id) !== String(newTx.id));
+      updated.push(newTx);
+      saveTxList(updated);
+      window.editingTxId = null;
+      lastParsedSig = "";
+      document.querySelectorAll("#revNominal, #revKet, #revMentah").forEach(el => setInputSmart(el, ""));
+      renderFilterRiwayat();
+
+      const url = getGasUrl();
+      if (url) {
+        fetch(url, { method: "POST", body: JSON.stringify({ action: "create", ...newTx }) }).catch(() => {});
+      }
+    }, 450);
+  }
+
   window.koreksiById = function (id) {
     const tx = getTxList().find(x => String(x.id || x.ID) === String(id));
     if (!tx) return;
-    const setVal = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val; };
-    const tgl = normDate(tx.tanggal || tx.Tanggal) || todayISO();
-    setVal("tglTransaksi", tgl);
-    setVal("revTanggal", tgl);
-    setVal("entitasSelect", tx.entitas || tx.Entitas || "Pribadi");
-    setVal("revEntitas", tx.entitas || tx.Entitas || "Pribadi");
-
-    const jns = String(tx.jenis || tx.Jenis || "Pengeluaran");
+    const tgl = normDate(tx.tanggal || tx.Tanggal) || todayWIB();
+    setInputSmart(document.getElementById("tglTransaksi"), tgl);
+    setInputSmart(document.getElementById("entitasSelect"), tx.entitas || "Pribadi");
     const jenisEl = document.getElementById("revJenis") || document.getElementById("jenisTransaksi");
     if (jenisEl) {
-      const isOut = /keluar/i.test(jns);
-      const isTrf = /transfer|mutasi/i.test(jns);
+      const isOut = /keluar/i.test(String(tx.jenis));
       for (const opt of jenisEl.options) {
-        if (isTrf && /transfer|mutasi/i.test(opt.value + opt.text)) { jenisEl.value = opt.value; break; }
-        if (isOut && /keluar/i.test(opt.value + opt.text)) { jenisEl.value = opt.value; break; }
-        if (!isOut && !isTrf && /masuk/i.test(opt.value + opt.text)) { jenisEl.value = opt.value; break; }
+        if (isOut && /keluar/i.test(opt.value + opt.text)) { setInputSmart(jenisEl, opt.value); break; }
+        if (!isOut && /masuk/i.test(opt.value + opt.text)) { setInputSmart(jenisEl, opt.value); break; }
       }
     }
-    setVal("revKategori", tx.kategori || tx.Kategori || "");
-    setVal("revNominal", tx.nominal || tx.Nominal || 0);
-    setVal("revKet", tx.keterangan || tx.Keterangan || "");
-    setVal("revMentah", tx.keterangan || tx.Keterangan || "");
-    setVal("revKonsumen", tx.konsumen || tx.Konsumen || "");
-    setVal("revWaKonsumen", tx.wa_konsumen || tx.WA_Konsumen || "");
-    setVal("revDriver", tx.driver || tx.Driver || "");
-    setVal("revWaDriver", tx.wa_driver || tx.WA_Driver || "");
+    setInputSmart(document.getElementById("revKategori"), tx.kategori || "");
+    setInputSmart(document.getElementById("revNominal"), tx.nominal || 0);
+    setInputSmart(document.getElementById("revKet"), tx.keterangan || "");
+    setInputSmart(document.getElementById("revMentah"), tx.keterangan || "");
     window.editingTxId = tx.id || tx.ID;
     const panel = document.getElementById("panelKoreksi") || document.getElementById("revNominal");
     if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -205,38 +264,31 @@
 
   window.hapusById = function (id) {
     if (!confirm("Hapus transaksi ini?")) return;
-    const sisa = getTxList().filter(x => String(x.id || x.ID) !== String(id));
-    saveTxList(sisa);
+    saveTxList(getTxList().filter(x => String(x.id || x.ID) !== String(id)));
     renderFilterRiwayat();
     const url = getGasUrl();
     if (url) fetch(url, { method: "POST", body: JSON.stringify({ action: "delete", id: id }) }).catch(() => {});
   };
 
-  setInterval(() => {
-    const mentah = document.getElementById("revMentah");
-    const nom = document.getElementById("revNominal");
-    if (mentah && nom) {
-      const txt = mentah.value.trim();
-      if (txt && txt !== lastParsedText) {
-        lastParsedText = txt;
-        const angka = parseNominalSmart(txt);
-        if (angka > 0 && (!nom.value || Number(nom.value) === 0)) nom.value = angka;
-      }
-    }
-  }, 500);
+  setInterval(syncNominalFields, 400);
 
-  function lockRiwayatContainer() {
-    const listEl = document.getElementById("listRiwayat");
-    if (!listEl) return;
-    const obs = new MutationObserver(() => {
-      if (!isRendering) renderFilterRiwayat();
-    });
-    obs.observe(listEl, { childList: true });
-    renderFilterRiwayat();
-  }
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").toLowerCase();
+    if (txt.includes("proses")) setTimeout(syncNominalFields, 150);
+    if (txt.includes("konfirmasi") || txt.includes("simpan")) {
+      syncNominalFields();
+      fallbackSaveIfStuck(getTxList().length);
+    }
+  }, true);
 
   window.addEventListener("DOMContentLoaded", () => {
-    lockRiwayatContainer();
+    const listEl = document.getElementById("listRiwayat");
+    if (listEl) {
+      new MutationObserver(() => { if (!isRendering) renderFilterRiwayat(); }).observe(listEl, { childList: true });
+    }
+    renderFilterRiwayat();
     syncFromSheet();
   });
 })();
