@@ -1,4 +1,4 @@
-const CACHE_NAME = "jurnal-sirgayo-v6";
+const CACHE_NAME = "jurnal-sirgayo-v7";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./patch.js", "./stok.js", "./pribadi.js", "./laporan.html", "./laporan.js"];
 
 self.addEventListener("install", e => {
