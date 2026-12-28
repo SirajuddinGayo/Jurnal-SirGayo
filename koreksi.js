@@ -1,4 +1,4 @@
-/* koreksi.js - File Mandiri untuk Smart Koreksi Riwayat ke Form Input Atas */
+/* koreksi.js - Smart Koreksi Otomatis ke Kolom 4 & Panel Koreksi Tanpa Edit index.html */
 (function () {
   function cariDataTransaksi() {
     for (let i = 0; i < localStorage.length; i++) {
@@ -12,17 +12,27 @@
     return null;
   }
 
-  function isiKolom(daftarId, nilai) {
-    for (const id of daftarId) {
-      const el = document.getElementById(id);
-      if (el) {
-        el.value = nilai ?? "";
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-        return true;
+  function isiByLabel(kataKunciLabel, nilai) {
+    if (nilai === undefined || nilai === null) return;
+    const labels = Array.from(document.querySelectorAll("label, div, span, p, small, b, strong"));
+    for (const lbl of labels) {
+      if (lbl.children.length > 2) continue;
+      const txt = (lbl.textContent || "").trim().toLowerCase();
+      if (txt.includes(kataKunciLabel.toLowerCase())) {
+        let wadah = lbl.parentElement;
+        for (let step = 0; step < 3 && wadah; step++) {
+          const inp = wadah.querySelector("input:not([type='hidden']), textarea, select");
+          if (inp && inp.id !== "selPosPribadi") {
+            inp.value = nilai;
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+            inp.dispatchEvent(new Event("change", { bubbles: true }));
+            return inp;
+          }
+          wadah = wadah.parentElement;
+        }
       }
     }
-    return false;
+    return null;
   }
 
   function naikkanKeFormInput(item) {
@@ -30,21 +40,30 @@
     document.querySelectorAll("button, .pil, [data-ent]").forEach(b => {
       if ((b.textContent || "").trim() === ent) b.click();
     });
-    isiKolom(["revTanggal", "inTanggal", "tgl", "tanggal"], item.tanggal || item.Tanggal || "");
-    isiKolom(["revJenis", "inJenis", "jenis"], item.jenis || item.Jenis || "Pemasukan");
-    isiKolom(["revKategori", "inKategori", "kategori"], item.kategori || item.Kategori || "");
-    isiKolom(["revMentah", "revKet", "inKeterangan", "keterangan"], item.keterangan || item.Keterangan || "");
-    isiKolom(["revNominal", "inNominal", "nominal"], item.nominal || item.Nominal || "");
-    isiKolom(["revKonsumen", "inKonsumen", "konsumen"], item.konsumen || item.Konsumen || "");
-    isiKolom(["revWaKonsumen", "inWaKonsumen", "wa_konsumen"], item.wa_konsumen || item.WA_Konsumen || "");
-    isiKolom(["revDriver", "inDriver", "driver"], item.driver || item.Driver || "");
-    isiKolom(["revWaDriver", "inWaDriver", "wa_driver"], item.wa_driver || item.WA_Driver || "");
 
-    const fokusEl = document.getElementById("revMentah") || document.querySelector("input, textarea");
-    if (fokusEl) {
-      fokusEl.scrollIntoView({ behavior: "smooth", block: "center" });
-      fokusEl.focus();
-    }
+    const ket = item.keterangan || item.Keterangan || "";
+    const nom = Number(item.nominal || item.Nominal || 0);
+    const teksPintar = `${ket} ${nom > 0 ? nom : ""}`.trim();
+
+    const kotak4 = isiByLabel("4. ketik pintar", teksPintar) || isiByLabel("ketik pintar", teksPintar);
+    const btnProses = Array.from(document.querySelectorAll("button")).find(b => (b.textContent || "").includes("Proses ke Panel Koreksi"));
+    if (btnProses) btnProses.click();
+
+    setTimeout(() => {
+      isiByLabel("tanggal", item.tanggal || item.Tanggal || "");
+      isiByLabel("jenis transaksi", item.jenis || item.Jenis || "Pemasukan");
+      isiByLabel("kategori akuntansi", item.kategori || item.Kategori || "");
+      isiByLabel("teks terdengar", teksPintar);
+      isiByLabel("nominal", nom);
+      isiByLabel("keterangan jurnal", ket);
+      isiByLabel("nama konsumen", item.konsumen || item.Konsumen || "");
+      isiByLabel("no. wa konsumen", item.wa_konsumen || item.WA_Konsumen || "");
+      isiByLabel("nama driver", item.driver || item.Driver || "");
+      isiByLabel("no. wa driver", item.wa_driver || item.WA_Driver || "");
+
+      const target = kotak4 || document.getElementById("revMentah") || document.body;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
   }
 
   window.jalankanSmartKoreksi = function (kartu) {
@@ -81,5 +100,5 @@
         btn.onclick = (e) => { e.stopPropagation(); window.jalankanSmartKoreksi(kartu); };
       }
     });
-  }, 600);
+  }, 500);
 })();
