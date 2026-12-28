@@ -42,14 +42,24 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
 
 /* pribadi.js Bagian 2 - Panel Input Pribadi di index.html */
 (function () {
-  let tipePribadi = "keluar", katAktif = "", subAktif = "";
+  let tipePribadi = "keluar", katAktif = "", subAktif = "", modePribadiAktif = true;
+
+  function aturTampilanKategori(isPribadi) {
+    modePribadiAktif = isPribadi;
+    const box = document.getElementById("panelPribadiBox");
+    if (box) box.style.display = isPribadi ? "block" : "none";
+    const katUsaha = document.getElementById("revKategori");
+    if (katUsaha && katUsaha.parentElement) {
+      katUsaha.parentElement.style.display = isPribadi ? "none" : "";
+    }
+  }
 
   function pasangPanelInputPribadi() {
     const target = document.getElementById("revMentah");
     if (!target || document.getElementById("panelPribadiBox")) return;
     const box = document.createElement("div");
     box.id = "panelPribadiBox";
-    box.style.cssText = "display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;font-size:12px;";
+    box.style.cssText = "display:block;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px;margin:8px 0;font-size:12px;";
     box.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
       <b style="color:#0369a1;">🏠 Jurnal Pribadi:</b>
       <button type="button" id="btnPribKeluar" style="padding:4px 10px;border-radius:6px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">Pengeluaran (-)</button>
@@ -65,10 +75,21 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     </div>`;
     target.parentNode.insertBefore(box, target);
 
-    document.getElementById("btnPribKeluar").onclick = () => { tipePribadi = "keluar"; katAktif = ""; subAktif = ""; renderKategori(); };
-    document.getElementById("btnPribMasuk").onclick = () => { tipePribadi = "masuk"; katAktif = ""; subAktif = ""; renderKategori(); };
+    document.getElementById("btnPribKeluar").onclick = () => { tipePribadi = "keluar"; katAktif = ""; subAktif = ""; sinkronJenis(); renderKategori(); };
+    document.getElementById("btnPribMasuk").onclick = () => { tipePribadi = "masuk"; katAktif = ""; subAktif = ""; sinkronJenis(); renderKategori(); };
     document.getElementById("selPosPribadi").onchange = terapkanKeForm;
     renderKategori();
+    aturTampilanKategori(true);
+  }
+
+  function sinkronJenis() {
+    const jEl = document.getElementById("revJenis");
+    if (!jEl) return;
+    for (const opt of jEl.options) {
+      if (tipePribadi === "keluar" && /keluar/i.test(opt.value + opt.text)) { jEl.value = opt.value; break; }
+      if (tipePribadi === "masuk" && /masuk/i.test(opt.value + opt.text)) { jEl.value = opt.value; break; }
+    }
+    jEl.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   function renderKategori() {
@@ -84,7 +105,6 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     });
     renderSub();
   }
-
   function renderSub() {
     const boxSub = document.getElementById("gridSubPribadi");
     if (!katAktif) { boxSub.innerHTML = ""; document.getElementById("boxKoreksiPos").style.display = "none"; return; }
@@ -104,17 +124,31 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
 
   function terapkanKeForm() {
     if (!katAktif || !subAktif) return;
+    sinkronJenis();
     const pos = document.getElementById("selPosPribadi").value;
+    const prefix = `[${katAktif} - ${subAktif}] (${pos})`;
     const ketEl = document.getElementById("revMentah");
-    if (ketEl) ketEl.value = `[${katAktif} - ${subAktif}] (${pos}) `;
+    if (ketEl) {
+      const lama = ketEl.value.replace(/^\[.*?\]\s*\(.*?\)\s*/, "").trim();
+      ketEl.value = lama ? `${prefix} ${lama}` : `${prefix} `;
+    }
+    const revKet = document.getElementById("revKet");
+    if (revKet) {
+      const lamaK = revKet.value.replace(/^\[.*?\]\s*\(.*?\)\s*/, "").trim();
+      revKet.value = lamaK ? `${prefix} ${lamaK}` : `${prefix} `;
+    }
+    const katUsaha = document.getElementById("revKategori");
+    if (katUsaha) {
+      let opt = Array.from(katUsaha.options).find(o => o.value === pos);
+      if (!opt) { opt = new Option(pos, pos); katUsaha.add(opt); }
+      katUsaha.value = pos;
+    }
   }
 
   document.addEventListener("click", (e) => {
     const txt = (e.target.textContent || "").trim();
-    const box = document.getElementById("panelPribadiBox");
-    if (!box) return;
-    if (txt === "Pribadi") box.style.display = "block";
-    else if (["Semua Usaha", "SirGayo Coffee", "SirGayo Marinasi", "Deplafon", "DBA"].includes(txt)) box.style.display = "none";
+    if (txt === "Pribadi") aturTampilanKategori(true);
+    else if (["Semua Usaha", "SirGayo Coffee", "SirGayo Marinasi", "Deplafon", "DBA"].includes(txt)) aturTampilanKategori(false);
   });
 
   window.addEventListener("DOMContentLoaded", pasangPanelInputPribadi);
