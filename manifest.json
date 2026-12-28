@@ -2,7 +2,8 @@
   "name": "Jurnal Harian SirGayo",
   "short_name": "Jurnal SirGayo",
   "description": "Aplikasi Input Jurnal Keuangan Harian Offline-First & Sinkronisasi Cloud SirGayo Digital",
-  "start_url": "./jurnal_offline.html",
+  "start_url": "./",
+
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
