@@ -35,16 +35,29 @@ function kirimKeGas(payload) {
 }
 
 function ambilSemuaTransaksi() {
+  const gabungan = [];
+  const seenIds = new Set();
+  const kunciAbaikan = ["sirgayo_bahan_baku", "sirgayo_log_stok", "sirgayo_crm", "sirgayo_resep"];
+
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k.startsWith("sirgayo_")) continue;
+    if (!k || kunciAbaikan.includes(k)) continue;
     try {
       const d = JSON.parse(localStorage.getItem(k));
-      if (Array.isArray(d) && d.length > 0 && (d[0].nominal !== undefined || d[0].Nominal !== undefined)) return d;
+      if (Array.isArray(d) && d.length > 0 && (d[0].nominal !== undefined || d[0].Nominal !== undefined)) {
+        d.forEach(item => {
+          const id = String(item.id || item.ID || JSON.stringify(item));
+          if (!seenIds.has(id)) {
+            seenIds.add(id);
+            gabungan.push(item);
+          }
+        });
+      }
     } catch (e) {}
   }
-  return [];
+  return gabungan;
 }
+
 
 function klasifikasiAkun(tx) {
   const gabung = ((tx.kategori || tx.Kategori || "") + " " + (tx.keterangan || tx.Keterangan || "")).toLowerCase();
@@ -97,6 +110,11 @@ async function muatDataLengkapDariSheet() {
   try {
     const res = await fetch(urlGas);
     const json = await res.json();
+        if (Array.isArray(json.transaksi) && json.transaksi.length > 0) {
+      localStorage.setItem("sirgayo_cloud_transaksi", JSON.stringify(json.transaksi));
+      hitungLaporan();
+    }
+
     if (Array.isArray(json.bahan) && json.bahan.length > 0) {
       const mapped = json.bahan.map(r => {
         const awal = Number(r.Stok_Awal) || 0, masuk = Number(r.Stok_Masuk) || 0, terpakai = Number(r.Stok_Terpakai) || 0;
