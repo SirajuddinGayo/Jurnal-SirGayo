@@ -39,18 +39,42 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
   if (k === "frydo" || k === "win" || s.includes("keluarganya")) return "Bantuan Keluarga / Prive";
   return "Beban Pribadi, Penampilan & Sosial";
 };
-
 /* pribadi.js Bagian 2 - Panel Input Pribadi di index.html */
 (function () {
-  let tipePribadi = "keluar", katAktif = "", subAktif = "", modePribadiAktif = true;
+  let tipePribadi = "keluar", katAktif = "", subAktif = "", modePribadi = true;
 
-  function aturTampilanKategori(isPribadi) {
-    modePribadiAktif = isPribadi;
+  function cariElemenByLabel(kata) {
+    const labels = Array.from(document.querySelectorAll("label, div, span, p, b, strong"));
+    for (const lbl of labels) {
+      if (lbl.children.length > 2) continue;
+      if ((lbl.textContent || "").trim().toLowerCase().includes(kata.toLowerCase())) {
+        let w = lbl.parentElement;
+        for (let i = 0; i < 3 && w; i++) {
+          const inp = w.querySelector("select, input:not([type='hidden']), textarea");
+          if (inp && inp.id !== "selPosPribadi") return { label: lbl, input: inp, wrap: w };
+          w = w.parentElement;
+        }
+      }
+    }
+    return null;
+  }
+
+  function cekApakahPribadi() {
+    const m = document.body.innerText.match(/Mode\s+(Pribadi|Semua Usaha|SirGayo Coffee|SirGayo Marinasi|Deplafon|DBA)/i);
+    if (m) return /pribadi/i.test(m[1]);
+    return modePribadi;
+  }
+
+  function aturTampilanMode(isPrib) {
+    modePribadi = isPrib;
     const box = document.getElementById("panelPribadiBox");
-    if (box) box.style.display = isPribadi ? "block" : "none";
-    const katUsaha = document.getElementById("revKategori");
-    if (katUsaha && katUsaha.parentElement) {
-      katUsaha.parentElement.style.display = isPribadi ? "none" : "";
+    if (box) box.style.display = isPrib ? "block" : "none";
+    const pilPatch = document.getElementById("pilKategoriBox");
+    if (pilPatch) pilPatch.style.display = isPrib ? "none" : "flex";
+    const katObj = cariElemenByLabel("kategori akuntansi");
+    if (katObj) {
+      katObj.label.style.display = isPrib ? "none" : "";
+      katObj.input.style.display = isPrib ? "none" : "";
     }
   }
 
@@ -79,12 +103,13 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     document.getElementById("btnPribMasuk").onclick = () => { tipePribadi = "masuk"; katAktif = ""; subAktif = ""; sinkronJenis(); renderKategori(); };
     document.getElementById("selPosPribadi").onchange = terapkanKeForm;
     renderKategori();
-    aturTampilanKategori(true);
+    aturTampilanMode(cekApakahPribadi());
   }
 
   function sinkronJenis() {
-    const jEl = document.getElementById("revJenis");
-    if (!jEl) return;
+    const jObj = cariElemenByLabel("jenis transaksi");
+    const jEl = jObj ? jObj.input : document.getElementById("revJenis");
+    if (!jEl || !jEl.options) return;
     for (const opt of jEl.options) {
       if (tipePribadi === "keluar" && /keluar/i.test(opt.value + opt.text)) { jEl.value = opt.value; break; }
       if (tipePribadi === "masuk" && /masuk/i.test(opt.value + opt.text)) { jEl.value = opt.value; break; }
@@ -127,123 +152,44 @@ window.tebakPosAkuntansiPribadi = function (tipe, kat, sub) {
     sinkronJenis();
     const pos = document.getElementById("selPosPribadi").value;
     const prefix = `[${katAktif} - ${subAktif}] (${pos})`;
+
     const ketEl = document.getElementById("revMentah");
     if (ketEl) {
       const lama = ketEl.value.replace(/^\[.*?\]\s*\(.*?\)\s*/, "").trim();
       ketEl.value = lama ? `${prefix} ${lama}` : `${prefix} `;
+      ketEl.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    const revKet = document.getElementById("revKet");
-    if (revKet) {
-      const lamaK = revKet.value.replace(/^\[.*?\]\s*\(.*?\)\s*/, "").trim();
-      revKet.value = lamaK ? `${prefix} ${lamaK}` : `${prefix} `;
+    const ketJurnal = cariElemenByLabel("keterangan jurnal");
+    if (ketJurnal && ketJurnal.input) {
+      const lamaJ = ketJurnal.input.value.replace(/^\[.*?\]\s*\(.*?\)\s*/, "").trim();
+      ketJurnal.input.value = lamaJ ? `${prefix} ${lamaJ}` : `${prefix} `;
+      ketJurnal.input.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    const katUsaha = document.getElementById("revKategori");
-    if (katUsaha) {
-      let opt = Array.from(katUsaha.options).find(o => o.value === pos);
-      if (!opt) { opt = new Option(pos, pos); katUsaha.add(opt); }
-      katUsaha.value = pos;
+    const katObj = cariElemenByLabel("kategori akuntansi");
+    if (katObj && katObj.input) {
+      if (katObj.input.tagName === "SELECT") {
+        let opt = Array.from(katObj.input.options).find(o => o.value === pos);
+        if (!opt) { opt = new Option(pos, pos); katObj.input.add(opt); }
+      }
+      katObj.input.value = pos;
+      katObj.input.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
 
   document.addEventListener("click", (e) => {
     const txt = (e.target.textContent || "").trim();
-    if (txt === "Pribadi") aturTampilanKategori(true);
-    else if (["Semua Usaha", "SirGayo Coffee", "SirGayo Marinasi", "Deplafon", "DBA"].includes(txt)) aturTampilanKategori(false);
+    if (/pribadi/i.test(txt) && txt.length < 25) setTimeout(() => aturTampilanMode(true), 50);
+    else if (/semua usaha|sirgayo coffee|sirgayo marinasi|deplafon|\bdba\b/i.test(txt) && txt.length < 30) {
+      setTimeout(() => aturTampilanMode(false), 50);
+    } else if (/proses/i.test(txt)) {
+      setTimeout(() => aturTampilanMode(cekApakahPribadi()), 120);
+    }
   });
 
+  setInterval(() => {
+    if (!document.getElementById("panelPribadiBox")) pasangPanelInputPribadi();
+    aturTampilanMode(cekApakahPribadi());
+  }, 500);
+
   window.addEventListener("DOMContentLoaded", pasangPanelInputPribadi);
-})();
-
-/* pribadi.js Bagian 3 - Laporan Rinci Anggota Keluarga & Rumah Tangga di laporan.html */
-(function () {
-  const rpPrib = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
-
-  function ambilTransaksiPribadi() {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith("sirgayo_")) continue;
-      try {
-        const d = JSON.parse(localStorage.getItem(k));
-        if (Array.isArray(d) && d.length > 0 && (d[0].nominal !== undefined || d[0].Nominal !== undefined)) {
-          return d.filter(x => (x.entitas || x.Entitas || "") === "Pribadi");
-        }
-      } catch (e) {}
-    }
-    return [];
-  }
-
-  function pasangTabLaporanPribadi() {
-    const tabsBar = document.querySelector(".tabs");
-    if (!tabsBar || document.getElementById("tabBtnPribadi")) return;
-
-    const btn = document.createElement("button");
-    btn.id = "tabBtnPribadi"; btn.className = "tab"; btn.dataset.tab = "pribadi";
-    btn.textContent = "🏠 Pribadi";
-    tabsBar.appendChild(btn);
-
-    const sec = document.createElement("div");
-    sec.id = "sec-pribadi"; sec.className = "seksi hidden";
-    sec.innerHTML = `<div class="card"><h3>🏠 Ringkasan Kas & Pendapatan Pribadi</h3><div id="boxRingkasPribadi"></div></div>
-      <div class="card"><h3>👨‍👩‍👧‍👦 Rincian Pengeluaran per Anggota Keluarga</h3><div id="boxAnggotaPribadi"></div></div>
-      <div class="card"><h3>🏡 Rincian Rumah, Kendaraan & Belanja Dapur</h3><div id="boxRumahPribadi"></div></div>
-      <div class="card"><h3>⚖️ Pemetaan ke Laporan Keuangan & Neraca</h3><div id="boxNeracaPribadi"></div></div>`;
-    const lastSec = document.querySelectorAll(".seksi");
-    if (lastSec.length) lastSec[lastSec.length - 1].parentNode.appendChild(sec);
-
-    btn.onclick = () => {
-      document.querySelectorAll(".tabs .tab").forEach(b => b.classList.remove("aktif"));
-      document.querySelectorAll(".seksi").forEach(s => s.classList.add("hidden"));
-      btn.classList.add("aktif"); sec.classList.remove("hidden");
-      renderLaporanPribadi();
-    };
-  }
-
-  function renderLaporanPribadi() {
-    const txs = ambilTransaksiPribadi();
-    const anggotaList = ["Papa", "Mama", "Frydo", "Win", "Yola", "Dinda"];
-    const asetList = ["Rumah Sei Rotan", "Rumah Perjuangan", "Mobil", "Motor", "Transportasi Lainnya", "Belanja Dapur"];
-    let masuk = 0, keluar = 0;
-    const perGrup = {}, detailGrup = {}, perPos = {};
-
-    txs.forEach(tx => {
-      const nom = Number(tx.nominal || tx.Nominal || 0);
-      const tipe = (tx.tipe || tx.Tipe || tx.jenis || tx.Jenis || "").toLowerCase();
-      const isMasuk = tipe.includes("masuk") || tipe.includes("pendapatan");
-      const ket = String(tx.keterangan || tx.Keterangan || "");
-      const mKat = ket.match(/\[(.*?)\]/), mPos = ket.match(/\((.*?)\)/);
-      const rawKat = mKat ? mKat[1] : (tx.kategori || tx.Kategori || "Lainnya");
-      const parts = rawKat.split(" - ");
-      const grup = parts[0].trim();
-      const sub = parts[1] ? parts[1].trim() : ket;
-      const labelPos = mPos ? mPos[1] : (isMasuk ? "Pendapatan Pribadi & Keluarga" : "Beban Pribadi, Penampilan & Sosial");
-
-      if (isMasuk) { masuk += nom; }
-      else {
-        keluar += nom;
-        perGrup[grup] = (perGrup[grup] || 0) + nom;
-        if (!detailGrup[grup]) detailGrup[grup] = {};
-        detailGrup[grup][sub] = (detailGrup[grup][sub] || 0) + nom;
-      }
-      perPos[labelPos] = (perPos[labelPos] || 0) + nom;
-    });
-
-    const buatTabelGrup = (daftar) => daftar.map(g => {
-      const tot = perGrup[g] || 0;
-      const subObj = detailGrup[g] || {};
-      const subTxt = Object.keys(subObj).map(s => `${s}: ${rpPrib(subObj[s])}`).join(" • ");
-      return `<tr><td><b>${g}</b>${subTxt ? `<br><span style="font-size:11px;color:#475569">${subTxt}</span>` : ""}</td><td class="num" style="font-weight:700;color:${tot > 0 ? '#dc2626' : '#64748b'}">${rpPrib(tot)}</td></tr>`;
-    }).join("");
-
-    document.getElementById("boxRingkasPribadi").innerHTML = `<table>
-      <tr><td>Total Pendapatan Pribadi (Papa & Mama)</td><td class="num" style="color:#15803d;font-weight:700">${rpPrib(masuk)}</td></tr>
-      <tr><td>Total Pengeluaran Pribadi & Keluarga</td><td class="num" style="color:#dc2626;font-weight:700">${rpPrib(keluar)}</td></tr>
-      <tr class="tot"><td>Surplus / (Defisit) Kas Pribadi</td><td class="num">${rpPrib(masuk - keluar)}</td></tr>
-    </table>`;
-    document.getElementById("boxAnggotaPribadi").innerHTML = `<table><tr><th>Anggota Keluarga & Rincian</th><th class="num">Total</th></tr>${buatTabelGrup(anggotaList)}</table>`;
-    document.getElementById("boxRumahPribadi").innerHTML = `<table><tr><th>Pos Rumah, Kendaraan & Dapur</th><th class="num">Total</th></tr>${buatTabelGrup(asetList)}</table>`;
-    const rPos = Object.keys(perPos).map(p => `<tr><td>${p}</td><td class="num">${rpPrib(perPos[p])}</td></tr>`).join("");
-    document.getElementById("boxNeracaPribadi").innerHTML = rPos ? `<table><tr><th>Pos Standar Akuntansi / Neraca</th><th class="num">Nilai</th></tr>${rPos}</table>` : "<p style='font-size:12px;color:#64748b'>Belum ada pemetaan pos neraca.</p>";
-  }
-
-  window.addEventListener("DOMContentLoaded", pasangTabLaporanPribadi);
 })();
