@@ -1,4 +1,5 @@
 const CACHE_NAME = "jurnal-sirgayo-v12";
+
 const ASSETS = [
   "./",
   "./index.html",
