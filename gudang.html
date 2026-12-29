@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gudang SirGayo</title>
+  <style>
+    *{box-sizing:border-box;font-family:system-ui,sans-serif}
+    body{margin:0;background:#f1f5f9;color:#0f172a;padding-bottom:30px}
+    header{background:#0f766e;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0}
+    header h1{margin:0;font-size:16px}
+    .nav a{background:rgba(255,255,255,.2);color:#fff;text-decoration:none;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;margin-left:4px}
+    .wrap{max-width:720px;margin:0 auto;padding:12px}
+    .bar{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+    .alarm{display:none;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px}
+    .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+    .pil{padding:6px 12px;border-radius:99px;border:1px solid #cbd5e1;background:#fff;font-size:12px;font-weight:700;cursor:pointer}
+    .pil.aktif{background:#0f766e;color:#fff;border-color:#0f766e}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px}
+    .card h2{margin:0 0 8px;font-size:14px;color:#1e3a8a}
+    .grid{display:grid;grid-template-columns:2fr 1fr auto;gap:6px}
+    select,input{width:100%;padding:8px;border:1px solid #94a3b8;border-radius:8px;font-size:12px}
+    button{cursor:pointer;border-radius:8px;font-weight:700;font-size:12px}
+    .btn-save{background:#0f766e;color:#fff;border:none;padding:8px 12px}
+    .btn-sm{padding:4px 8px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11px}
+    table{width:100%;border-collapse:collapse;font-size:12px}
+    th{text-align:left;background:#f8fafc;padding:7px 5px;border-bottom:1px solid #cbd5e1}
+    td{padding:7px 5px;border-bottom:1px solid #f1f5f9}
+    .num{text-align:right}
+    .kritis{color:#dc2626;font-weight:800}
+    .aman{color:#15803d;font-weight:700}
+    .log{padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:11.5px;display:flex;justify-content:space-between}
+  </style>
+</head>
+<body>
+<header>
+  <h1>📦 Gudang & Stok Otomatis</h1>
+  <div class="nav">
+    <a href="index.html">⬅ Kasir</a>
+    <a href="laporan.html">📊 Laporan</a>
+  </div>
+</header>
+<div class="wrap">
+  <div class="bar"><span id="status">Memuat data Google Sheets...</span><button class="btn-sm" onclick="syncCloud(true)">🔄 Sync</button></div>
+  <div id="alarmBox" class="alarm"></div>
+  <div class="tabs" id="tabs">
+    <button class="pil aktif" data-u="ALL">Semua</button>
+    <button class="pil" data-u="MR">🐟 Marinasi</button>
+    <button class="pil" data-u="KP">☕ Coffee</button>
+    <button class="pil" data-u="PF">🏠 Deplafon</button>
+  </div>
+  <div class="card">
+    <h2>➕ Input Barang Masuk (Belanja)</h2>
+    <div class="grid">
+      <select id="selBahan"></select>
+      <input type="number" id="inQty" placeholder="Qty" min="0.1" step="any">
+      <button class="btn-save" onclick="tambahMasuk()">Simpan</button>
+    </div>
+  </div>
+  <div class="card"><h2>📋 Sisa Stok Bahan Baku</h2><div id="tabelStok"></div></div>
+  <div class="card"><h2>⏱️ Mutasi Bahan dari Pesanan</h2><div id="listLog"></div></div>
+</div>
+<script>
+const LS_B = "sirgayo_bahan_baku", LS_R = "sirgayo_resep_sheet", LS_L = "sirgayo_gudang_log", LS_S = "sirgayo_gudang_seen";
+let filterU = "ALL";
+
+function getUrl() {
+  for (const k of ["sg_pribadi_url", "gasUrl", "urlAppsScript"]) {
+    const v = localStorage.getItem(k);
+    if (v && v.startsWith("https:")) return v.trim();
+  }
+  for (let i = 0; i < localStorage.length; i++) {
+    const v = localStorage.getItem(localStorage.key(i)) || "";
+    if (v.startsWith("https:") && v.includes("script.google")) return v.trim();
+  }
+  return "";
+}
+
+function logMutasi(bahan, aksi, jml, sat, sisa, ket) {
+  const logs = JSON.parse(localStorage.getItem(LS_L) || "[]");
+  const w = new Date().toLocaleString("id-ID", { dateStyle: "short", timeStyle: "medium" });
+  logs.unshift({ w, bahan, aksi, jml, sat, sisa, ket });
+  localStorage.setItem(LS_L, JSON.stringify(logs.slice(0, 100)));
+}
+
+async function syncCloud(manual) {
+  const st = document.getElementById("status");
+  const url = getUrl();
+  if (!url) { st.textContent = "⚠️ URL Google Apps Script belum ada."; render(); return; }
+  if (manual) st.textContent = "Menarik data dari Sheet...";
+
+  try {
+    const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now());
+    const data = await res.json();
+
+    const resep = Array.isArray(data.resep) ? data.resep : [];
+    if (resep.length) localStorage.setItem(LS_R, JSON.stringify(resep));
+
+    let bahan = [];
+    if (Array.isArray(data.bahan) && data.bahan.length) {
+      bahan = data.bahan.map(r => {
+        const awal = Number(r.Stok_Awal) || 0, masuk = Number(r.Stok_Masuk) || 0, pakai = Number(r.Stok_Terpakai) || 0;
+        const sisa = (r.Sisa_Stok !== "" && r.Sisa_Stok !== undefined) ? Number(r.Sisa_Stok) : Math.max(0, awal + masuk - pakai);
+        return { kode: String(r.Kode_Bahan || ""), nama: String(r.Nama_Bahan || ""), sat: String(r.Satuan || ""), awal, masuk, pakai, sisa };
+      });
+      localStorage.setItem(LS_B, JSON.stringify(bahan));
+    }
+
+    const txs = Array.isArray(data.transaksi) ? data.transaksi : [];
+    const seen = new Set(JSON.parse(localStorage.getItem(LS_S) || "[]"));
+    let baru = 0;
+
+    txs.forEach(tx => {
+      const id = String(tx.ID || "").trim();
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      if (/masuk|pendapatan/i.test(String(tx.Jenis || ""))) {
+        const terpotong = cekResep(String(tx.Keterangan || ""), resep, bahan);
+        if (terpotong.length) {
+          baru++;
+          terpotong.forEach(h => logMutasi(h.nama, "ORDER (-)", h.jml, h.sat, h.sisa, id + ": " + String(tx.Keterangan).slice(0, 30)));
+        }
+      }
+    });
+
+    localStorage.setItem(LS_S, JSON.stringify(Array.from(seen)));
+    const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    st.textContent = baru > 0 ? `✅ ${baru} pesanan baru tercatat (${jam})` : `Terhubung ke Sheet • ${jam}`;
+  } catch (e) {
+    st.textContent = "Mode Offline (Data lokal)";
+  }
+  render();
+}
+
+function cekResep(ket, resep, bahan) {
+  const q = ket.toLowerCase(), grup = {}, hasil = [];
+  resep.forEach(r => {
+    const p = String(r.Nama_Produk || "").trim();
+    if (!p) return;
+    if (!grup[p]) grup[p] = [];
+    grup[p].push({ kode: String(r.Kode_Bahan), nama: String(r.Nama_Bahan), tak: Number(r.Takaran_Per_Unit) || 0, sat: String(r.Satuan) });
+  });
+  const prods = Object.keys(grup).sort((a, b) => b.length - a.length);
+  for (const p of prods) {
+    if (q.includes(p.toLowerCase())) {
+      const m = q.match(new RegExp("(\\d+(?:[.,]\\d+)?)\\s*(?:x|pcs|porsi|paket|bungkus|cup|gelas|m2|kg)?\\s*" + p.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+      const qty = m ? (parseFloat(m[1].replace(",", ".")) || 1) : 1;
+      grup[p].forEach(it => {
+        const b = bahan.find(x => x.kode.toLowerCase() === it.kode.toLowerCase());
+        hasil.push({ nama: it.nama, jml: Math.round(it.tak * qty * 100) / 100, sat: it.sat, sisa: b ? b.sisa : 0 });
+      });
+      break;
+    }
+  }
+  return hasil;
+}
+
+async function tambahMasuk() {
+  const kode = document.getElementById("selBahan").value;
+  const qty = Number(document.getElementById("inQty").value);
+  if (!kode || qty <= 0) return alert("Isi jumlah yang valid.");
+  const list = JSON.parse(localStorage.getItem(LS_B) || "[]");
+  const item = list.find(x => x.kode === kode);
+  if (!item) return;
+  item.masuk = (Number(item.masuk) || 0) + qty;
+  item.sisa = Math.round(((Number(item.awal) || 0) + item.masuk - (Number(item.pakai) || 0)) * 100) / 100;
+  localStorage.setItem(LS_B, JSON.stringify(list));
+  logMutasi(item.nama, "MASUK (+)", qty, item.sat, item.sisa, "Belanja Gudang");
+  document.getElementById("inQty").value = "";
+  render();
+  const url = getUrl();
+  if (url) fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "updateStok", Kode_Bahan: item.kode, Sisa_Stok: item.sisa }) }).catch(() => {});
+}
+
+async function editStok(kode) {
+  const list = JSON.parse(localStorage.getItem(LS_B) || "[]");
+  const item = list.find(x => x.kode === kode);
+  if (!item) return;
+  const v = prompt(`Sisa stok fisik ${item.nama} (${item.sat}):`, item.sisa);
+  if (v === null || isNaN(Number(v)) || Number(v) < 0) return;
+  item.sisa = Number(v);
+  localStorage.setItem(LS_B, JSON.stringify(list));
+  logMutasi(item.nama, "OPNAME", item.sisa, item.sat, item.sisa, "Koreksi Fisik");
+  render();
+  const url = getUrl();
+  if (url) fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "updateStok", Kode_Bahan: item.kode, Sisa_Stok: item.sisa }) }).catch(() => {});
+}
+
+function render() {
+  const list = JSON.parse(localStorage.getItem(LS_B) || "[]");
+  const sel = document.getElementById("selBahan");
+  if (list.length && sel.options.length !== list.length) {
+    sel.innerHTML = list.map(b => `<option value="${b.kode}">${b.nama} (${b.sat})</option>`).join("");
+  }
+
+  const kritis = list.filter(b => ((Number(b.awal) || 0) + (Number(b.masuk) || 0)) * 0.2 >= Number(b.sisa) && ((Number(b.awal) || 0) + (Number(b.masuk) || 0)) > 0);
+  const al = document.getElementById("alarmBox");
+  al.style.display = kritis.length ? "block" : "none";
+  if (kritis.length) al.innerHTML = `<b>🚨 STOK MENIPIS (≤20%):</b> ` + kritis.map(k => `${k.nama} (${k.sisa} ${k.sat})`).join(", ");
+
+  const f = list.filter(b => filterU === "ALL" || b.kode.startsWith(filterU) || (filterU !== "PF" && b.kode === "AIR-GLN"));
+  document.getElementById("tabelStok").innerHTML = f.length ? `<table><tr><th>Bahan</th><th class="num">Pakai</th><th class="num">Sisa</th><th class="num">Aksi</th></tr>` +
+    f.map(b => {
+      const k = ((Number(b.awal) || 0) + (Number(b.masuk) || 0)) * 0.2 >= Number(b.sisa) && ((Number(b.awal) || 0) + (Number(b.masuk) || 0)) > 0;
+      return `<tr><td><b>${b.nama}</b><br><small style="color:#64748b">${b.kode} • Awal:${b.awal} +${b.masuk}</small></td><td class="num">${b.pakai}</td><td class="num ${k ? 'kritis' : 'aman'}">${b.sisa} ${b.sat}</td><td class="num"><button class="btn-sm" onclick="editStok('${b.kode}')">Edit</button></td></tr>`;
+    }).join("") + `</table>` : `<small style="color:#64748b">Belum ada data. Tekan Sync.</small>`;
+
+  const logs = JSON.parse(localStorage.getItem(LS_L) || "[]");
+  document.getElementById("listLog").innerHTML = logs.length ? logs.slice(0, 25).map(l =>
+    `<div class="log"><div><b>${l.bahan}</b> (${l.aksi} ${l.jml} ${l.sat})<br><small style="color:#64748b">${l.w} • ${l.ket}</small></div><div class="num">Sisa:<br><b>${l.sisa}</b></div></div>`
+  ).join("") : `<small style="color:#64748b">Belum ada riwayat mutasi.</small>`;
+}
+
+document.querySelectorAll("#tabs .pil").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs .pil").forEach(x => x.classList.remove("aktif"));
+  b.classList.add("aktif"); filterU = b.dataset.u; render();
+});
+
+render();
+syncCloud(true);
+setInterval(() => syncCloud(false), 15000);
+</script>
+</body>
+</html>
