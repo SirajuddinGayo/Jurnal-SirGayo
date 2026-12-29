@@ -63,8 +63,8 @@
   <div class="card"><h2>📋 Kartu Stok (Ketuk Baris Bahan untuk Buka Mutasi)</h2><div id="tabelStok"></div></div>
 </div>
 <script>
-const LS_B="sirgayo_bahan_baku",LS_R="sirgayo_resep_sheet",LS_L="sirgayo_gudang_log",LS_S="sirgayo_gudang_seen";
-let filterU="ALL",openKode="";
+const LS_B="sirgayo_bahan_baku",LS_R="sirgayo_resep_sheet",LS_M="sirgayo_gudang_manual_v2";
+let filterU="ALL",openKode="",mutasiMap={};
 const rp=n=>"Rp "+Math.round(Number(n)||0).toLocaleString("id-ID");
 
 function getUrl(){
@@ -73,13 +73,52 @@ function getUrl(){
   return "";
 }
 
-function logMutasi(kode,bahan,aksi,jml,sat,harga,sisa,ket){
-  const logs=JSON.parse(localStorage.getItem(LS_L)||"[]");
-  const w=new Date().toLocaleString("id-ID",{dateStyle:"short",timeStyle:"medium"});
-  logs.unshift({w,kode,bahan,aksi,jml,sat,nilaiRp:Math.round(Math.abs(jml)*(Number(harga)||0)),sisa,saldoRp:Math.round((Number(sisa)||0)*(Number(harga)||0)),ket});
-  localStorage.setItem(LS_L,JSON.stringify(logs.slice(0,200)));
+function ekstrakKomponenOrder(tx,resep){
+  const ket=String(tx.Keterangan||""),q=ket.toLowerCase();
+  if(!/masuk|pendapatan|jual/i.test(String(tx.Jenis||"")))return[];
+  const qtyMatch=q.match(/\b(\d+(?:[.,]\d+)?)\s*(?:x|pcs|cup|gelas|porsi|paket|bungkus|ekor|m2|kg|aw|an|rn|rw|arabika|robusta|wine|sanger|nila|lele|plafon|pvc)\b/i)||q.match(/(?:terjual|jual|pesan|order)\s+(\d+)/i);
+  const qty=Number(tx.Qty)||(qtyMatch?parseFloat(qtyMatch[1].replace(",",".")):1)||1;
+  const grup={};
+  resep.forEach(r=>{const p=String(r.Nama_Produk||"").trim();if(!p)return;if(!grup[p])grup[p]=[];grup[p].push({kode:String(r.Kode_Bahan).trim(),tak:Number(r.Takaran_Per_Unit)||0});});
+  const kunci=Object.keys(grup).sort((a,b)=>b.length-a.length).find(p=>q.includes(p.toLowerCase()));
+  if(kunci)return grup[kunci].map(i=>({kode:i.kode,jml:Math.round(i.tak*qty*100)/100,ket:`Order ${qty}x ${kunci} (${tx.ID||""})`}));
+
+  const isOn=/online|grab|gojek|shopee|kurir|antar/i.test(q);
+  if(q.includes("nila"))return[{kode:"MR-NILA",jml:650*qty},{kode:"MR-BWP",jml:12*qty},{kode:"MR-JAHE",jml:5*qty},{kode:"MR-KNY",jml:8*qty},{kode:"MR-KTM",jml:3*qty},{kode:"MR-JRK",jml:10*qty},{kode:"MR-GRM",jml:7*qty},{kode:"AIR-GLN",jml:30*qty},{kode:"MR-VKM",jml:qty},{kode:"MR-LBL",jml:qty},...(isOn?[{kode:"MR-BOX",jml:qty}]:[])].map(x=>({...x,ket:`Order ${qty}x Nila`}));
+  if(q.includes("lele"))return[{kode:"MR-LELE",jml:650*qty},{kode:"MR-BWP",jml:15*qty},{kode:"MR-JAHE",jml:8*qty},{kode:"MR-KNY",jml:10*qty},{kode:"MR-KTM",jml:3*qty},{kode:"MR-JRK",jml:15*qty},{kode:"MR-GRM",jml:7*qty},{kode:"AIR-GLN",jml:30*qty},{kode:"MR-VKM",jml:qty},{kode:"MR-LBL",jml:qty},...(isOn?[{kode:"MR-BOX",jml:qty}]:[])].map(x=>({...x,ket:`Order ${qty}x Lele`}));
+  if(/aw-s|arabika wine sanger/i.test(q))return[{kode:"KP-AW",jml:15*qty},{kode:"KP-SKM",jml:25*qty},{kode:"KP-GLA",jml:5*qty},{kode:"AIR-GLN",jml:100*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x AW-S`}));
+  if(/aw-h|arabika wine/i.test(q))return[{kode:"KP-AW",jml:12*qty},{kode:"KP-GLA",jml:10*qty},{kode:"AIR-GLN",jml:160*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x AW-H`}));
+  if(/an-s|arabika natural sanger|sanger arabika/i.test(q))return[{kode:"KP-AN",jml:15*qty},{kode:"KP-SKM",jml:25*qty},{kode:"KP-GLA",jml:5*qty},{kode:"AIR-GLN",jml:100*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x AN-S`}));
+  if(/an-h|arabika/i.test(q))return[{kode:"KP-AN",jml:12*qty},{kode:"KP-GLA",jml:10*qty},{kode:"AIR-GLN",jml:160*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x AN-H`}));
+  if(/rw-s|robusta wine sanger/i.test(q))return[{kode:"KP-RW",jml:15*qty},{kode:"KP-SKM",jml:25*qty},{kode:"KP-GLA",jml:5*qty},{kode:"AIR-GLN",jml:100*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x RW-S`}));
+  if(/rw-h|robusta wine/i.test(q))return[{kode:"KP-RW",jml:12*qty},{kode:"KP-GLA",jml:10*qty},{kode:"AIR-GLN",jml:160*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x RW-H`}));
+  if(/rn-s|sanger/i.test(q))return[{kode:"KP-RN",jml:15*qty},{kode:"KP-SKM",jml:25*qty},{kode:"KP-GLA",jml:5*qty},{kode:"AIR-GLN",jml:100*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x RN-S`}));
+  if(/rn-h|robusta|kopi/i.test(q))return[{kode:"KP-RN",jml:12*qty},{kode:"KP-GLA",jml:10*qty},{kode:"AIR-GLN",jml:160*qty},{kode:"KP-CUP",jml:qty}].map(x=>({...x,ket:`Order ${qty}x RN-H`}));
+  if(/plafon|pvc/i.test(q))return[{kode:q.includes("8")?"PF-8MM":"PF-STD",jml:Math.round(1.333*qty*100)/100},{kode:"PF-LST",jml:Math.round(0.333*qty*100)/100}].map(x=>({...x,ket:`Order ${qty}m2 Plafon`}));
+  return[];
 }
 
+function bangunMutasiKronologis(bahanList,txs,resep){
+  mutasiMap={};
+  const manualLogs=JSON.parse(localStorage.getItem(LS_M)||"[]");
+  bahanList.forEach(b=>{
+    let saldo=Number(b.awal)||0;
+    const events=[{w:"Stok Awal",ket:"Saldo Awal Spreadsheet",delta:0,saldo,isAwal:true}];
+    txs.forEach(tx=>{
+      const komp=ekstrakKomponenOrder(tx,resep).find(k=>k.kode.toUpperCase()===b.kode.toUpperCase());
+      if(komp){
+        saldo=Math.max(0,Math.round((saldo-komp.jml)*100)/100);
+        const w=String(tx.Tanggal||"")+(tx.Waktu?" "+tx.Waktu:"");
+        events.push({w:w||"Order Kasir",ket:komp.ket,delta:-komp.jml,saldo});
+      }
+    });
+    manualLogs.filter(m=>m.kode===b.kode).forEach(m=>{
+      saldo=m.isOpname?m.saldo:Math.max(0,Math.round((saldo+m.delta)*100)/100);
+      events.push({w:m.w,ket:m.ket,delta:m.delta,saldo});
+    });
+    mutasiMap[b.kode]=events.reverse();
+  });
+}
 async function syncCloud(manual){
   const st=document.getElementById("status"),url=getUrl();
   if(!url){st.textContent="⚠️ URL Google Apps Script belum ada.";render();return;}
@@ -87,42 +126,24 @@ async function syncCloud(manual){
   try{
     const res=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now()),data=await res.json();
     const resep=Array.isArray(data.resep)?data.resep:[];if(resep.length)localStorage.setItem(LS_R,JSON.stringify(resep));
+    const txs=Array.isArray(data.transaksi)?data.transaksi:[];
     let bahan=[];
     if(Array.isArray(data.bahan)&&data.bahan.length){
       bahan=data.bahan.map(r=>{
         const awal=Number(r.Stok_Awal)||0,masuk=Number(r.Stok_Masuk)||0,pakai=Number(r.Stok_Terpakai)||0;
         const sisa=(r.Sisa_Stok!==""&&r.Sisa_Stok!==undefined)?Number(r.Sisa_Stok):Math.max(0,awal+masuk-pakai);
-        return{kode:String(r.Kode_Bahan||""),nama:String(r.Nama_Bahan||""),sat:String(r.Satuan||""),awal,masuk,pakai,sisa,harga:Number(r.Harga_Beli_Satuan)||0};
+        return{kode:String(r.Kode_Bahan||"").trim(),nama:String(r.Nama_Bahan||"").trim(),sat:String(r.Satuan||"").trim(),awal,masuk,pakai,sisa,harga:Number(r.Harga_Beli_Satuan)||0};
       });
       localStorage.setItem(LS_B,JSON.stringify(bahan));
     }
-    const txs=Array.isArray(data.transaksi)?data.transaksi:[],seen=new Set(JSON.parse(localStorage.getItem(LS_S)||"[]"));let baru=0;
-    txs.forEach(tx=>{
-      const id=String(tx.ID||"").trim();if(!id||seen.has(id))return;seen.add(id);
-      if(/masuk|pendapatan/i.test(String(tx.Jenis||""))){
-        const pot=cekResep(String(tx.Keterangan||""),resep,bahan);
-        if(pot.length){baru++;pot.forEach(h=>logMutasi(h.kode,h.nama,"ORDER (-)",h.jml,h.sat,h.harga,h.sisa,id+": "+String(tx.Keterangan).slice(0,28)));}
-      }
-    });
-    localStorage.setItem(LS_S,JSON.stringify(Array.from(seen)));
+    bangunMutasiKronologis(bahan,txs,resep);
     const jam=new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
-    st.textContent=baru>0?`✅ ${baru} pesanan baru tercatat (${jam})`:`Terhubung ke Sheet • ${jam}`;
-  }catch(e){st.textContent="Mode Offline (Data lokal)";}
-  render();
-}
-
-function cekResep(ket,resep,bahan){
-  const q=ket.toLowerCase(),grup={},hasil=[];
-  resep.forEach(r=>{const p=String(r.Nama_Produk||"").trim();if(!p)return;if(!grup[p])grup[p]=[];grup[p].push({kode:String(r.Kode_Bahan),nama:String(r.Nama_Bahan),tak:Number(r.Takaran_Per_Unit)||0,sat:String(r.Satuan)});});
-  for(const p of Object.keys(grup).sort((a,b)=>b.length-a.length)){
-    if(q.includes(p.toLowerCase())){
-      const m=q.match(new RegExp("(\\d+(?:[.,]\\d+)?)\\s*(?:x|pcs|porsi|paket|bungkus|cup|gelas|m2|kg)?\\s*"+p.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i"));
-      const qty=m?(parseFloat(m[1].replace(",","."))||1):1;
-      grup[p].forEach(it=>{const b=bahan.find(x=>x.kode.toLowerCase()===it.kode.toLowerCase());hasil.push({kode:it.kode,nama:it.nama,jml:Math.round(it.tak*qty*100)/100,sat:it.sat,harga:b?b.harga:0,sisa:b?b.sisa:0});});
-      break;
-    }
+    st.textContent=`✅ Terhubung ke Sheet (${txs.length} transaksi) • ${jam}`;
+  }catch(e){
+    st.textContent="Mode Offline (Data lokal)";
+    bangunMutasiKronologis(JSON.parse(localStorage.getItem(LS_B)||"[]"),[],[]);
   }
-  return hasil;
+  render();
 }
 
 async function tambahMasuk(){
@@ -130,8 +151,12 @@ async function tambahMasuk(){
   if(!kode||qty<=0)return alert("Isi jumlah yang valid.");
   const list=JSON.parse(localStorage.getItem(LS_B)||"[]"),item=list.find(x=>x.kode===kode);if(!item)return;
   item.masuk=(Number(item.masuk)||0)+qty;item.sisa=Math.round(((Number(item.awal)||0)+item.masuk-(Number(item.pakai)||0))*100)/100;
-  localStorage.setItem(LS_B,JSON.stringify(list));logMutasi(item.kode,item.nama,"MASUK (+)",qty,item.sat,item.harga,item.sisa,"Belanja / Kulakan");
-  openKode=item.kode;document.getElementById("inQty").value="";render();
+  localStorage.setItem(LS_B,JSON.stringify(list));
+  const mLogs=JSON.parse(localStorage.getItem(LS_M)||"[]");
+  mLogs.push({kode:item.kode,w:new Date().toLocaleString("id-ID",{dateStyle:"short",timeStyle:"medium"}),ket:"Belanja / Kulakan Gudang",delta:qty,saldo:item.sisa});
+  localStorage.setItem(LS_M,JSON.stringify(mLogs));
+  openKode=item.kode;document.getElementById("inQty").value="";
+  bangunMutasiKronologis(list,[],[]);render();
   const url=getUrl();if(url)fetch(url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"updateStok",Kode_Bahan:item.kode,Sisa_Stok:item.sisa})}).catch(()=>{});
 }
 
@@ -139,13 +164,46 @@ async function editStok(kode){
   const list=JSON.parse(localStorage.getItem(LS_B)||"[]"),item=list.find(x=>x.kode===kode);if(!item)return;
   const v=prompt(`Koreksi sisa stok fisik ${item.nama} (${item.sat}):`,item.sisa);
   if(v===null||isNaN(Number(v))||Number(v)<0)return;
+  const diff=Math.round((Number(v)-item.sisa)*100)/100;
   item.sisa=Number(v);localStorage.setItem(LS_B,JSON.stringify(list));
-  logMutasi(item.kode,item.nama,"OPNAME",item.sisa,item.sat,item.harga,item.sisa,"Koreksi Fisik Gudang");render();
+  const mLogs=JSON.parse(localStorage.getItem(LS_M)||"[]");
+  mLogs.push({kode:item.kode,w:new Date().toLocaleString("id-ID",{dateStyle:"short",timeStyle:"medium"}),ket:"Koreksi Fisik (Opname)",delta:diff,saldo:item.sisa,isOpname:true});
+  localStorage.setItem(LS_M,JSON.stringify(mLogs));
+  bangunMutasiKronologis(list,[],[]);render();
   const url=getUrl();if(url)fetch(url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"updateStok",Kode_Bahan:item.kode,Sisa_Stok:item.sisa})}).catch(()=>{});
 }
 
 function toggleDetail(kode){openKode=(openKode===kode)?"":kode;render();}
 
 function render(){
-  const list=JSON.parse(localStorage.getItem(LS_B)||"[]"),logs=JSON.parse(localStorage.getItem(LS_L)||"[]");
+  const list=JSON.parse(localStorage.getItem(LS_B)||"[]");
   const sel=document.getElementById("selBahan");
+  if(list.length&&sel.options.length!==list.length)sel.innerHTML=list.map(b=>`<option value="${b.kode}">${b.nama} (${b.sat})</option>`).join("");
+  const f=list.filter(b=>filterU==="ALL"||b.kode.startsWith(filterU)||(filterU!=="PF"&&b.kode==="AIR-GLN"));
+  document.getElementById("totAset").textContent=rp(f.reduce((a,b)=>a+((Number(b.sisa)||0)*(Number(b.harga)||0)),0));
+  const kritis=f.filter(b=>((Number(b.awal)||0)+(Number(b.masuk)||0))*0.2>=Number(b.sisa)&&((Number(b.awal)||0)+(Number(b.masuk)||0))>0);
+  const al=document.getElementById("alarm");al.style.display=kritis.length?"block":"none";
+  if(kritis.length)al.innerHTML=`<b>🚨 STOK MENIPIS (≤20%):</b> `+kritis.map(k=>`${k.nama} (${k.sisa} ${k.sat})`).join(", ");
+  document.getElementById("tabelStok").innerHTML=f.length?`<table><tr><th>Bahan Baku</th><th class="num">Masuk / Pakai</th><th class="num">Saldo Akhir</th></tr>`+
+    f.map(b=>{
+      const k=((Number(b.awal)||0)+(Number(b.masuk)||0))*0.2>=Number(b.sisa)&&((Number(b.awal)||0)+(Number(b.masuk)||0))>0;
+      const isOpen=openKode===b.kode,sub=mutasiMap[b.kode]||[];
+      let h=`<tr class="row-main ${isOpen?'row-open':''}" onclick="toggleDetail('${b.kode}')"><td><b>${isOpen?'▼':'▶'} ${b.nama}</b> <small style="color:#64748b">(${b.kode})</small><br><small style="color:#64748b">Awal: ${b.awal} ${b.sat} • @ ${rp(b.harga)}</small></td><td class="num"><span style="color:#15803d">+${b.masuk}</span><br><span style="color:#dc2626">-${b.pakai}</span></td><td class="num"><span class="${k?'kritis':'aman'}">${b.sisa} ${b.sat}</span><br><span class="rp">${rp((Number(b.sisa)||0)*(Number(b.harga)||0))}</span></td></tr>`;
+      if(isOpen){
+        h+=`<tr><td colspan="3" class="sub-wrap"><div class="sub-head"><span>📋 MUTASI STOK: ${b.nama.toUpperCase()}</span><button class="btn-sm" onclick="event.stopPropagation();editStok('${b.kode}')">✏️ Edit Stok</button></div><table class="sub-tbl"><tr><th>Waktu & Keterangan</th><th class="num">Mutasi</th><th class="num">Saldo Akhir</th></tr>`+
+          sub.map(l=>{
+            const d=Number(l.delta)||0,nRp=Math.round(Math.abs(d)*(Number(b.harga)||0)),sRp=Math.round((Number(l.saldo)||0)*(Number(b.harga)||0));
+            const mutTxt=l.isAwal?`<span style="color:#64748b">Saldo Awal</span>`:`<b style="color:${d>=0?'#15803d':'#dc2626'}">${d>=0?'+':''}${d} ${b.sat}</b><br><small style="color:${d>=0?'#15803d':'#dc2626'}">${d>=0?'+':'-'}${rp(nRp)}</small>`;
+            return`<tr><td><b>${l.w}</b><br><small style="color:#64748b">${l.ket}</small></td><td class="num">${mutTxt}</td><td class="num"><b>${l.saldo} ${b.sat}</b><br><span class="rp">${rp(sRp)}</span></td></tr>`;
+          }).join("")+`</table></td></tr>`;
+      }
+      return h;
+    }).join("")+`</table>`:`<small style="color:#64748b">Belum ada data. Tekan Sync.</small>`;
+}
+
+document.querySelectorAll("#tabs .pil").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs .pil").forEach(x=>x.classList.remove("aktif"));b.classList.add("aktif");filterU=b.dataset.u;openKode="";render();});
+bangunMutasiKronologis(JSON.parse(localStorage.getItem(LS_B)||"[]"),[],[]);
+render();syncCloud(true);setInterval(()=>syncCloud(false),15000);
+</script>
+</body>
+</html>
