@@ -1,4 +1,4 @@
-const CACHE_NAME = "jurnal-sirgayo-v22";
+const CACHE_NAME = "jurnal-sirgayo-v23";
 
 const ASSETS = [
   "./",
