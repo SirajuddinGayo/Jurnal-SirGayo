@@ -1,8 +1,10 @@
-const CACHE_NAME = "jurnal-sirgayo-v19";
+const CACHE_NAME = "jurnal-sirgayo-v20";
 
 const ASSETS = [
   "./",
   "./akses.js",
+  "./cek-bom.js",
+  "./gudang.html",
 
   "./index.html",
   "./manifest.json",
