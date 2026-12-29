@@ -101,4 +101,18 @@
   }
 
   setInterval(updatePratinjau, 400);
+
+  // Tambahkan tombol tautan Gudang di sebelah tombol Laporan
+  function pasangTombolGudang() {
+    if (document.getElementById("btnLinkGudang")) return;
+    const linkLap = Array.from(document.querySelectorAll("a, button")).find(el => /laporan\.html|laporan/i.test((el.getAttribute("href") || "") + el.textContent));
+    if (!linkLap || !linkLap.parentElement) return;
+    const btn = document.createElement("a");
+    btn.id = "btnLinkGudang";
+    btn.href = "gudang.html";
+    btn.textContent = "📦 Gudang";
+    btn.style.cssText = linkLap.style.cssText || "background:#0f766e;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;margin-left:6px;display:inline-block;";
+    linkLap.insertAdjacentElement("afterend", btn);
+  }
+  setInterval(pasangTombolGudang, 600);
 })();
