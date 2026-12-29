@@ -102,10 +102,79 @@
     };
   }
 
-  function lockPribadi() {
-    document.querySelectorAll("button, .pil, [data-ent], option").forEach(el => { if (/^pribadi$/i.test((el.textContent || el.value || "").trim())) el.style.display = "none"; });
-    ["panelPribadiBox", "boxLaporanPribadi"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+    function lockPribadi() {
+    document.querySelectorAll("button, .pil, [data-ent], option").forEach(el => {
+      if (/^pribadi$/i.test((el.textContent || el.value || "").trim())) el.style.display = "none";
+    });
+    ["panelPribadiBox", "boxLaporanPribadi"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
     const sel = document.getElementById("entitasSelect");
-    if (sel && /^pribadi$/i.test(sel.value)) { sel.value = "SirGayo Coffee"; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (sel && /^pribadi$/i.test(sel.value)) {
+      sel.value = "SirGayo Coffee";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     const act = document.querySelector(".pil.aktif");
     if (act && /^pribadi$/i.test(act.textContent.trim())) {
+      const alt = Array.from(document.querySelectorAll(".pil")).find(p => /sirgayo coffee|semua unit|semua usaha/i.test(p.textContent));
+      if (alt) alt.click();
+    }
+  }
+
+  function applyRole(role) {
+    const hdr = document.querySelector("header, .header, .hdr");
+    if (hdr) {
+      let bg = document.getElementById("sgRoleBadge");
+      if (!bg) {
+        bg = document.createElement("button");
+        bg.id = "sgRoleBadge";
+        bg.type = "button";
+        bg.style.cssText = "background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:5px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;margin-left:6px;";
+        bg.onclick = () => { sessionStorage.removeItem(LS_ROLE); showWelcome(); };
+        hdr.appendChild(bg);
+      }
+      const ikon = role === "Owner" ? "👑" : role === "Keuangan" ? "💼" : role === "Gudang" ? "📦" : "🤝";
+      bg.textContent = ikon + " " + role + " (Ganti)";
+    }
+    if (role === "Owner") return;
+    lockPribadi();
+    const tKeu = document.querySelector('.tab[data-tab="keuangan"]');
+    const tStok = document.querySelector('.tab[data-tab="stok"]');
+    const tCrm = document.querySelector('.tab[data-tab="crm"]');
+    if (role === "Keuangan" && tKeu) tKeu.click();
+    if (role === "Gudang") {
+      if (tKeu) tKeu.style.display = "none";
+      if (tCrm) tCrm.style.display = "none";
+      if (tStok) tStok.click();
+    }
+    if (role === "Pelayanan") {
+      if (tKeu) tKeu.style.display = "none";
+      if (tStok) tStok.style.display = "none";
+      if (tCrm) tCrm.click();
+    }
+    document.querySelectorAll("h3, div, section").forEach(el => {
+      if (el.children.length <= 4 && /pengaturan cloud|apps script web app/i.test(el.textContent || "")) {
+        const card = el.closest(".card, section, div");
+        if (card && card.querySelector("#gasUrlInput")) card.style.display = "none";
+      }
+    });
+  }
+
+  function startAkses() {
+    syncPass();
+    const r = sessionStorage.getItem(LS_ROLE);
+    if (!r) showWelcome();
+    else applyRole(r);
+    setInterval(() => {
+      const cur = sessionStorage.getItem(LS_ROLE);
+      if (cur && cur !== "Owner") lockPribadi();
+    }, 600);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startAkses);
+  } else {
+    startAkses();
+  }
+})();
