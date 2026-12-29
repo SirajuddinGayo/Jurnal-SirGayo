@@ -1,5 +1,6 @@
-/* cek-bom.js - Pratinjau Potongan Bahan Baku di Panel Koreksi Kasir */
+/* cek-bom.js - Otomatis Isi Qty & Pratinjau Potongan Bahan Baku */
 (function () {
+  let sigTeks = "";
   const RESEP_CADANGAN = {
     "Nila Marinasi": [{ n: "Ikan nila kotor", t: 650, s: "g" }, { n: "Bumbu & Kemasan", t: 1, s: "pkt" }],
     "Nila Marinasi Online": [{ n: "Ikan nila kotor", t: 650, s: "g" }, { n: "Box Kirim+Es", t: 1, s: "pcs" }],
@@ -37,7 +38,26 @@
     return RESEP_CADANGAN[namaProduk] || [];
   }
 
+  function isiQtyOtomatis() {
+    const qtyEl = cariInputQty();
+    if (!qtyEl) return;
+    const teks = Array.from(document.querySelectorAll("input[type='text'], textarea"))
+      .filter(el => el.id !== "gasUrlInput" && el.value.trim())
+      .map(el => el.value.trim()).join(" ");
+    if (!teks || teks === sigTeks) return;
+    sigTeks = teks;
+    const bersih = teks.toLowerCase().replace(/\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+(?:[.,]\d+)?\s*(?:juta|jt|ribu|rb|k)\b/g, "");
+    const m = bersih.match(/\b(\d+(?:[.,]\d+)?)\s*(?:x|pcs|cup|gelas|bungkus|bks|porsi|paket|ekor|pack|kg|m2|meter|arabika|robusta|wine|sanger|kopi|nila|lele|plafon|pvc)\b/i) ||
+              bersih.match(/(?:terjual|jual|pesan|order|beli)\s+(\d+(?:[.,]\d+)?)\b/i);
+    if (m && parseFloat(m[1].replace(",", ".")) > 0) {
+      qtyEl.value = parseFloat(m[1].replace(",", "."));
+      qtyEl.dispatchEvent(new Event("input", { bubbles: true }));
+      qtyEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
   function updatePratinjau() {
+    isiQtyOtomatis();
     const selBom = cariDropdownBom();
     if (!selBom) return;
 
