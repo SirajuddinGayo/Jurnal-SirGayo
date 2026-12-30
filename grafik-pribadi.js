@@ -261,32 +261,35 @@ window.GRAFIK_PRIBADI = {
     ikatKlikCanvas();
   };
 
-  function sisipkanTombolGrafik() {
-    const ent = typeof entitasAktif !== "undefined" ? entitasAktif : "";
-    const kartuList = document.querySelectorAll("#tab-keuangan .kartu");
-    kartuList.forEach(function (kartu) {
-      const h2 = kartu.querySelector("h2");
-      if (!h2) return;
-      const teks = h2.textContent || "";
-      if (teks.includes("Kategori") && !h2.querySelector("#btnBukaGrafikPribadi")) {
-        const showBtn = (ent === "Pribadi" || teks.toLowerCase().includes("pribadi"));
-        if (!showBtn) return;
-        h2.style.display = "flex";
-        h2.style.justifyContent = "space-between";
-        h2.style.alignItems = "center";
+   function sisipkanTombolGrafik() {
+    const seluruhJudul = document.querySelectorAll("h1, h2, h3, div, strong, b");
+    for (let i = 0; i < seluruhJudul.length; i++) {
+      const el = seluruhJudul[i];
+      if (el.children.length > 2) continue;
+      const teks = (el.textContent || "").trim();
+      if (teks.includes("Ringkasan & Rincian Jurnal Pribadi")) {
+        if (document.getElementById("btnBukaGrafikPribadi")) return;
+        el.style.display = "flex";
+        el.style.justifyContent = "space-between";
+        el.style.alignItems = "center";
         const btn = document.createElement("button");
         btn.id = "btnBukaGrafikPribadi";
         btn.type = "button";
         btn.textContent = "📊 Grafik";
-        btn.style.cssText = "padding:4px 9px;background:#0f766e;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;";
-        btn.onclick = window.bukaDiagramPribadi;
-        h2.appendChild(btn);
+        btn.style.cssText = "padding:5px 10px;background:#0f766e;color:#fff;border:none;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;margin-left:8px;flex-shrink:0;";
+        btn.onclick = function (e) {
+          e.stopPropagation();
+          window.bukaDiagramPribadi();
+        };
+        el.appendChild(btn);
+        break;
       }
-    });
+    }
   }
 
   document.addEventListener("click", function () {
     setTimeout(sisipkanTombolGrafik, 60);
   });
-  setInterval(sisipkanTombolGrafik, 900);
+  setInterval(sisipkanTombolGrafik, 700);
 })();
+
