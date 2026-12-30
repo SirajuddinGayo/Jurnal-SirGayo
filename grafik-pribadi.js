@@ -13,57 +13,34 @@ window.GRAFIK_PRIBADI = {
     return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
   },
 
-  kumpulkanDataPribadi: function () {
-    let list = [];
-    if (typeof semuaData !== "undefined" && Array.isArray(semuaData) && semuaData.length > 0) {
-      list = semuaData;
-    } else {
-      const kunciKandidat = ["sirgayo_jurnal_v1", "sirgayo_jurnal_data", "sirgayo_transaksi_v2", "sg_pribadi_trx"];
-      for (let i = 0; i < kunciKandidat.length; i++) {
-        const raw = localStorage.getItem(kunciKandidat[i]);
-        if (raw && raw.length > 5) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) { list = parsed; break; }
-          } catch (e) {}
-        }
-      }
-    }
+    kumpulkanDataPribadi: function () {
+    const semua = typeof ambilSemuaTransaksi === "function" ? ambilSemuaTransaksi() : [];
+    const dataPrib = semua.filter(function (tx) {
+      return String(tx.entitas || tx.Entitas || "").trim() === "Pribadi";
+    });
 
     const mapKat = {};
     let total = 0;
 
-    list.forEach(function (t) {
-      const ent = String(t.entitas || t.Entitas || "").trim();
-      if (ent !== "Pribadi") return;
-
-      const tipe = String(t.tipe || t.Tipe || t.jenis || "").toUpperCase();
-      const isKeluar = tipe.includes("KELUAR") || tipe.includes("BEBAN") || tipe.includes("BIAYA");
-      if (!isKeluar) return;
-
-      const nom = Math.abs(Number(t.nominal || t.Nominal || 0));
+    dataPrib.forEach(function (tx) {
+      const nom = Math.abs(Number(tx.nominal || tx.Nominal || 0));
       if (!nom) return;
 
-      const ketAsli = String(t.ket || t.Keterangan || "-").trim();
-      const akunAsli = String(t.akun || t.Kategori || "Pengeluaran Umum").trim();
+      const jns = String(tx.jenis || tx.Jenis || "").toLowerCase();
+      const ket = String(tx.keterangan || tx.Keterangan || "");
+      const isMasuk = jns.includes("masuk") || jns.includes("pendapatan");
+      if (isMasuk) return;
 
+      const m = ket.match(/^\[(.*?)\s*-\s*(.*?)\]/);
+      const grup = m ? m[1] : "Pengeluaran Umum";
 
-      let kelompok = "Pengeluaran Umum";
-      const matchSiku = ketAsli.match(/^\[([^\]]+)\]/);
-      if (matchSiku && matchSiku[1]) {
-        const bagianDepan = matchSiku[1].split("-")[0].trim();
-        if (bagianDepan) kelompok = bagianDepan;
-      } else if (akunAsli) {
-        kelompok = akunAsli.replace(/^Beban\s+/i, "");
+      if (!mapKat[grup]) {
+        mapKat[grup] = { nama: grup, total: 0, items: [] };
       }
-
-      if (!mapKat[kelompok]) {
-        mapKat[kelompok] = { nama: kelompok, total: 0, items: [] };
-      }
-      mapKat[kelompok].total += nom;
-      mapKat[kelompok].items.push({
-        tanggal: String(t.tanggal || t.Tanggal || "-").slice(0, 10),
-        ket: ketAsli,
+      mapKat[grup].total += nom;
+      mapKat[grup].items.push({
+        tanggal: String(tx.tanggal || tx.Tanggal || "-").slice(0, 10),
+        ket: ket || "-",
         nominal: nom
       });
       total += nom;
