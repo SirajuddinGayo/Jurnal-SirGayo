@@ -361,3 +361,54 @@ window.HPP_APP = {
     if (b2) b2.onclick = function () { APP.subTabAktif = "bahan"; window.renderStokDanBom(); };
   }
 
+  async function tarikMasterHpp() {
+    const url = APP.cariUrlGas();
+    if (!url) return;
+    try {
+      const res = await fetch(url + (url.includes("?") ? "&" : "?") + "mode=master&t=" + Date.now());
+      const json = await res.json();
+      if (Array.isArray(json.resep) && json.resep.length > 0) {
+        localStorage.setItem(APP.LS_RESEP, JSON.stringify(json.resep));
+        localStorage.setItem("sg_pribadi_resep", JSON.stringify(json.resep));
+      }
+      if (Array.isArray(json.bahan) && json.bahan.length > 0) {
+        const mapped = json.bahan.map(function (r) {
+          const awal = Number(r.Stok_Awal) || 0;
+          const masuk = Number(r.Stok_Masuk) || 0;
+          const terpakai = Number(r.Stok_Terpakai) || 0;
+          const sisaSheet = Number(r.Sisa_Stok);
+          const sisa = (!isNaN(sisaSheet) && sisaSheet > 0) ? sisaSheet : Math.max(0, awal + masuk - terpakai);
+          return {
+            kode: String(r.Kode_Bahan || ""),
+            nama: String(r.Nama_Bahan || ""),
+            satuan: String(r.Satuan || ""),
+            awal: awal,
+            masuk: masuk,
+            terpakai: terpakai,
+            sisa: sisa,
+            harga: Number(r.Harga_Beli_Satuan) || 0
+          };
+        });
+        localStorage.setItem(APP.LS_BAHAN, JSON.stringify(mapped));
+      }
+      jalankanHppPaksa();
+    } catch (e) {}
+  }
+
+  function jalankanHppPaksa() {
+    ubahJudulTab();
+    window.renderStokDanBom();
+  }
+
+  document.addEventListener("click", function (e) {
+    const t = e.target && e.target.closest ? e.target.closest('.tabs .tab[data-tab="bom"]') : null;
+    if (t) {
+      setTimeout(jalankanHppPaksa, 30);
+    }
+  });
+
+  jalankanHppPaksa();
+  setTimeout(jalankanHppPaksa, 400);
+  setTimeout(jalankanHppPaksa, 1200);
+  tarikMasterHpp();
+})();
