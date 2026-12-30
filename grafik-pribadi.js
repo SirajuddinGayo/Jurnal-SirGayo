@@ -13,10 +13,22 @@ window.GRAFIK_PRIBADI = {
     return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
   },
 
-   kumpulkanDataPribadi: function () {
-    const raw = localStorage.getItem("sirgayo_jurnal_data") || "[]";
+  kumpulkanDataPribadi: function () {
     let list = [];
-    try { list = JSON.parse(raw); } catch (e) { list = []; }
+    if (typeof semuaData !== "undefined" && Array.isArray(semuaData) && semuaData.length > 0) {
+      list = semuaData;
+    } else {
+      const kunciKandidat = ["sirgayo_jurnal_v1", "sirgayo_jurnal_data", "sirgayo_transaksi_v2", "sg_pribadi_trx"];
+      for (let i = 0; i < kunciKandidat.length; i++) {
+        const raw = localStorage.getItem(kunciKandidat[i]);
+        if (raw && raw.length > 5) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) { list = parsed; break; }
+          } catch (e) {}
+        }
+      }
+    }
 
     const mapKat = {};
     let total = 0;
@@ -34,6 +46,7 @@ window.GRAFIK_PRIBADI = {
 
       const ketAsli = String(t.ket || t.Keterangan || "-").trim();
       const akunAsli = String(t.akun || t.Kategori || "Pengeluaran Umum").trim();
+
 
       let kelompok = "Pengeluaran Umum";
       const matchSiku = ketAsli.match(/^\[([^\]]+)\]/);
