@@ -13,10 +13,8 @@ window.GRAFIK_PRIBADI = {
     return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
   },
 
-  kumpulkanDataPribadi: function () {
-    const tglDari = (document.getElementById("tglDari") || {}).value || "";
-    const tglSampai = (document.getElementById("tglSampai") || {}).value || "";
-    const raw = localStorage.getItem("sg_pribadi_trx") || localStorage.getItem("sirgayo_transaksi_v2") || "[]";
+   kumpulkanDataPribadi: function () {
+    const raw = localStorage.getItem("sirgayo_jurnal_data") || "[]";
     let list = [];
     try { list = JSON.parse(raw); } catch (e) { list = []; }
 
@@ -24,29 +22,35 @@ window.GRAFIK_PRIBADI = {
     let total = 0;
 
     list.forEach(function (t) {
-      const ent = String(t.Entitas || t.entitas || "").trim();
+      const ent = String(t.entitas || t.Entitas || "").trim();
       if (ent !== "Pribadi") return;
 
-      const tgl = String(t.Tanggal || t.tanggal || "").slice(0, 10);
-      if (tglDari && tgl && tgl < tglDari) return;
-      if (tglSampai && tgl && tgl > tglSampai) return;
-
-      const jenis = String(t.Jenis || t.jenis || "").toLowerCase();
-      const tipe = String(t.Tipe || t.tipe || "").toLowerCase();
-      const isKeluar = jenis.includes("keluar") || jenis.includes("beban") || jenis.includes("biaya") || tipe === "keluar";
+      const tipe = String(t.tipe || t.Tipe || t.jenis || "").toUpperCase();
+      const isKeluar = tipe.includes("KELUAR") || tipe.includes("BEBAN") || tipe.includes("BIAYA");
       if (!isKeluar) return;
 
-      const nom = Math.abs(Number(t.Nominal || t.nominal || t.Jumlah || t.jumlah || 0));
+      const nom = Math.abs(Number(t.nominal || t.Nominal || 0));
       if (!nom) return;
 
-      const kat = String(t.Kategori || t.kategori || "Lainnya").trim() || "Lainnya";
-      if (!mapKat[kat]) {
-        mapKat[kat] = { nama: kat, total: 0, items: [] };
+      const ketAsli = String(t.ket || t.Keterangan || "-").trim();
+      const akunAsli = String(t.akun || t.Kategori || "Pengeluaran Umum").trim();
+
+      let kelompok = "Pengeluaran Umum";
+      const matchSiku = ketAsli.match(/^\[([^\]]+)\]/);
+      if (matchSiku && matchSiku[1]) {
+        const bagianDepan = matchSiku[1].split("-")[0].trim();
+        if (bagianDepan) kelompok = bagianDepan;
+      } else if (akunAsli) {
+        kelompok = akunAsli.replace(/^Beban\s+/i, "");
       }
-      mapKat[kat].total += nom;
-      mapKat[kat].items.push({
-        tanggal: tgl || "-",
-        ket: String(t.Keterangan || t.keterangan || t.Catatan || "-").trim(),
+
+      if (!mapKat[kelompok]) {
+        mapKat[kelompok] = { nama: kelompok, total: 0, items: [] };
+      }
+      mapKat[kelompok].total += nom;
+      mapKat[kelompok].items.push({
+        tanggal: String(t.tanggal || t.Tanggal || "-").slice(0, 10),
+        ket: ketAsli,
         nominal: nom
       });
       total += nom;
@@ -60,6 +64,7 @@ window.GRAFIK_PRIBADI = {
     this.totalKeluar = total;
     this.indeksAktif = arr.length > 0 ? 0 : -1;
   },
+
 
   gambarLingkaran: function () {
     const canvas = document.getElementById("cvPiePribadi");
